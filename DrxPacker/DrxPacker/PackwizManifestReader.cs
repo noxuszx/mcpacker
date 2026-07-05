@@ -7,6 +7,10 @@ namespace DrxPacker;
 internal sealed class PackwizPackManifest
 {
     public string IndexFile { get; init; } = string.Empty;
+    public string PackName { get; init; } = string.Empty;
+    public string MinecraftVersion { get; init; } = string.Empty;
+    public string LoaderName { get; init; } = string.Empty;
+    public string LoaderVersion { get; init; } = string.Empty;
 }
 
 
@@ -61,11 +65,21 @@ internal sealed class PackwizManifestReader
         var values = TomlParser.Parse(text);
 
         var indexFile = FirstValue(values, "index.file", "index-file", "indexfile", "index");
+        var packName = FirstValue(values, "name") ?? string.Empty;
+        var minecraftVersion = FirstValue(values, "versions.minecraft", "minecraft") ?? string.Empty;
+        var (loaderName, loaderVersion) = FirstLoaderVersion(values);
 
         if (string.IsNullOrWhiteSpace(indexFile))
             throw new InvalidOperationException("pack.toml is missing the index file reference.");
 
-        return new PackwizPackManifest { IndexFile = indexFile };
+        return new PackwizPackManifest
+        {
+            IndexFile = indexFile,
+            PackName = packName,
+            MinecraftVersion = minecraftVersion,
+            LoaderName = loaderName,
+            LoaderVersion = loaderVersion,
+        };
     }
 
 
@@ -147,6 +161,25 @@ internal sealed class PackwizManifestReader
         }
 
         return null;
+    }
+
+    private static (string LoaderName, string LoaderVersion) FirstLoaderVersion(Dictionary<string, string> values)
+    {
+        var candidates = new[]
+        {
+            ("NeoForge", FirstValue(values, "versions.neoforge", "neoforge")),
+            ("Forge", FirstValue(values, "versions.forge", "forge")),
+            ("Fabric", FirstValue(values, "versions.fabric", "fabric")),
+            ("Quilt", FirstValue(values, "versions.quilt", "quilt")),
+        };
+
+        foreach (var (name, version) in candidates)
+        {
+            if (!string.IsNullOrWhiteSpace(version))
+                return (name, version);
+        }
+
+        return (string.Empty, string.Empty);
     }
 
     private static async Task<string> GetStringNoCacheAsync(Uri uri, CancellationToken ct)

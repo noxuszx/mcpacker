@@ -27,8 +27,25 @@ public partial class MainWindow : Window
         PackUrlTextBox.Text = _settings.PackUrl;
 
         SetCompareDashboard(new CompareResult());
+        Loaded += MainWindow_Loaded;
 
         _logger.Log("DRX Packer v0.1.0 ready.");
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        _logger.Log("startup source check started");
+        SetStatus("Checking pack source...");
+
+        var validation = ValidateLocalSetup();
+        UpdateLocalSetupState(validation);
+
+        if (validation.IsValid)
+            SetStatus("Scan needed");
+        else
+            SetStatus("Setup required");
+
+        await Task.CompletedTask;
     }
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -228,6 +245,39 @@ public partial class MainWindow : Window
         LauncherBrowseButton.IsEnabled = !busy;
     }
 
+    private SetupValidationResult ValidateLocalSetup()
+    {
+        var minecraftSet = !string.IsNullOrWhiteSpace(_settings.MinecraftDir);
+        var minecraftExists = minecraftSet && Directory.Exists(_settings.MinecraftDir);
+        var minecraftLooksRight = minecraftExists && LooksLikeMinecraftDir(_settings.MinecraftDir);
+
+        var launcherSet = !string.IsNullOrWhiteSpace(_settings.LauncherPath);
+        var launcherExists = launcherSet && File.Exists(_settings.LauncherPath);
+
+        var packUrlSet = !string.IsNullOrWhiteSpace(_settings.PackUrl);
+
+        return new SetupValidationResult
+        {
+            MinecraftFolderState = !minecraftSet ? "Missing" : !minecraftExists ? "Invalid" : !minecraftLooksRight ? "Invalid" : "Set",
+            LauncherState = !launcherSet ? "Missing" : !launcherExists ? "Invalid" : "Set",
+            PackUrlState = packUrlSet ? "Set" : "Missing",
+            IsValid = minecraftSet && minecraftExists && minecraftLooksRight && packUrlSet,
+        };
+    }
+
+    private void UpdateLocalSetupState(SetupValidationResult result)
+    {
+        MinecraftFolderStateText.Text = $"Minecraft Folder: {result.MinecraftFolderState}";
+        LauncherStateText.Text = $"Launcher: {result.LauncherState}";
+        PackUrlStateText.Text = $"Pack URL: {result.PackUrlState}";
+    }
+
+    private static bool LooksLikeMinecraftDir(string path)
+    {
+        return Directory.Exists(Path.Combine(path, "mods"))
+            || Directory.Exists(Path.Combine(path, "config"));
+    }
+
     private void SetBusyPanel(bool visible, string? message = null)
     {
         if (!string.IsNullOrWhiteSpace(message))
@@ -300,6 +350,14 @@ public partial class MainWindow : Window
         {
             _logger.Log($"WARNING: Could not save settings — {ex.Message}");
         }
+    }
+
+    private sealed class SetupValidationResult
+    {
+        public string MinecraftFolderState { get; init; } = string.Empty;
+        public string LauncherState { get; init; } = string.Empty;
+        public string PackUrlState { get; init; } = string.Empty;
+        public bool IsValid { get; init; }
     }
 
 }

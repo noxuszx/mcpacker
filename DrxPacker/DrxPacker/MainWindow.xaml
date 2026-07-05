@@ -128,13 +128,23 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
 
                             <TextBlock Text="Can I play?" FontSize="20" FontWeight="Bold" Margin="0,0,0,12" />
                             <TextBlock Grid.Row="1" x:Name="StatusTextBlock" Text="Status: Not checked yet" Foreground="#AFAFAF" Margin="0,0,0,12" />
 
-                            <StackPanel Grid.Row="2" Orientation="Vertical" Margin="0,0,0,14">
+                            <Border Grid.Row="2" Style="{StaticResource IssueSectionStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Local Setup" FontSize="16" FontWeight="Bold" Margin="0,0,0,8" />
+                                    <TextBlock x:Name="MinecraftFolderStateText" Text="Minecraft Folder: Not checked" Margin="0,0,0,4" />
+                                    <TextBlock x:Name="LauncherStateText" Text="Launcher: Not checked" />
+                                    <TextBlock x:Name="PackUrlStateText" Text="Pack URL: Not checked" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel Grid.Row="3" Orientation="Vertical" Margin="0,0,0,14">
                                 <TextBlock Text="Pack Status" FontSize="16" FontWeight="Bold" Margin="0,0,0,8" />
                                 <Button x:Name="CompareModsButton"
                                         Content="Scan Mods"
@@ -145,7 +155,7 @@
                                         Style="{StaticResource AccentButtonStyle}" />
                             </StackPanel>
 
-                            <Border Grid.Row="3"
+                            <Border Grid.Row="4"
                                     x:Name="BusyPanel"
                                     Style="{StaticResource BusyPanelStyle}"
                                     Visibility="Collapsed"
@@ -167,7 +177,7 @@
                                 </Grid>
                             </Border>
 
-                            <UniformGrid Grid.Row="4" Columns="5" Margin="0,0,0,14">
+                            <UniformGrid Grid.Row="5" Columns="5" Margin="0,0,0,14">
                                 <StackPanel>
                                     <TextBlock Text="Mods Required" FontWeight="SemiBold" />
                                     <TextBlock x:Name="RequiredCountText" Text="0" FontSize="18" />
@@ -190,15 +200,15 @@
                                 </StackPanel>
                             </UniformGrid>
 
-                            <TextBlock Grid.Row="5"
+                            <TextBlock Grid.Row="6"
                                        Text="Missing mods need to be downloaded. Outdated mods are installed, but not the server version. Extra mods are left alone."
                                        TextWrapping="Wrap"
                                        Foreground="#AFAFAF"
                                        Margin="0,0,0,14" />
 
-                            <TextBlock Grid.Row="6" Text="Issues" FontSize="16" FontWeight="Bold" Margin="0,0,0,8" />
+                            <TextBlock Grid.Row="7" Text="Issues" FontSize="16" FontWeight="Bold" Margin="0,0,0,8" />
 
-                            <StackPanel Grid.Row="7" Margin="0,0,0,14">
+                            <StackPanel Grid.Row="8" Margin="0,0,0,14">
                                 <Border Style="{StaticResource IssueSectionStyle}">
                                     <StackPanel>
                                         <TextBlock Text="Missing Mods"
@@ -258,7 +268,7 @@
                                 </Border>
                             </StackPanel>
 
-                            <StackPanel Grid.Row="8" Orientation="Horizontal">
+                            <StackPanel Grid.Row="9" Orientation="Horizontal">
                                 <Button x:Name="UpdateOnlyButton" Content="Update Only" Width="130" Height="36" Click="UpdateOnly_Click" Style="{StaticResource AccentButtonStyle}" Margin="0,0,10,0" />
                                 <Button x:Name="UpdateAndPlayButton" Content="Update and Play" Width="130" Height="36" Click="UpdateAndPlay_Click" Style="{StaticResource AccentButtonStyle}" />
                             </StackPanel>
