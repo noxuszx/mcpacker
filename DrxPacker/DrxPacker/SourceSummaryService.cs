@@ -23,7 +23,7 @@ public sealed class SourceSummaryService
             var indexUri = new Uri(packUri, pack.IndexFile);
             var index = await _reader.ReadIndexManifestAsync(indexUri, ct);
 
-            var requiredMods = index.Files.Count(file => IsModManifest(file.RelativePath));
+            var requiredMods = index.Files.Count(file => IsModEntry(file.RelativePath));
             var otherPackFiles = index.Files.Count - requiredMods;
 
             return new SourceSummary
@@ -50,10 +50,14 @@ public sealed class SourceSummaryService
         }
     }
 
-    private static bool IsModManifest(string relativePath)
+    private static bool IsModEntry(string relativePath)
     {
-        return relativePath.Replace('\\', '/').StartsWith("mods/", StringComparison.OrdinalIgnoreCase)
-            && relativePath.EndsWith(".pw.toml", StringComparison.OrdinalIgnoreCase);
+        var normalizedPath = relativePath.Replace('\\', '/');
+        return normalizedPath.StartsWith("mods/", StringComparison.OrdinalIgnoreCase)
+            && (
+                normalizedPath.EndsWith(".pw.toml", StringComparison.OrdinalIgnoreCase)
+                || normalizedPath.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
+            );
     }
 
     private static string FirstNonEmpty(params string[] values)

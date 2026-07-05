@@ -12,15 +12,19 @@ public partial class MainWindow : Window
     private readonly Logger _logger;
     private readonly UpdaterService _updater;
     private readonly CompareService _compare;
+    private readonly SourceSummaryService _sourceSummary;
+    private bool _isBusy;
 
     public MainWindow()
     {
         InitializeComponent();
+        AppState = AppState.SourceChecking;
 
         _settings = AppSettings.Load();
         _logger = new Logger(LogTextBox);
         _updater = new UpdaterService(_settings, _logger);
         _compare = new CompareService(_settings, _logger);
+        _sourceSummary = new SourceSummaryService(_settings, _logger);
 
         MinecraftDirTextBox.Text = _settings.MinecraftDir;
         LauncherPathTextBox.Text = _settings.LauncherPath;
@@ -32,18 +36,40 @@ public partial class MainWindow : Window
         _logger.Log("DRX Packer v0.1.0 ready.");
     }
 
+    private AppState AppState { get; set; }
+
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _logger.Log("startup source check started");
+        SetAppState(AppState.SourceChecking);
         SetStatus("Checking pack source...");
 
         var validation = ValidateLocalSetup();
         UpdateLocalSetupState(validation);
 
-        if (validation.IsValid)
-            SetStatus("Scan needed");
-        else
+        _logger.Log($"source URL: {_settings.PackUrl}");
+
+        var source = await _sourceSummary.FetchAsync();
+        SetSourceSummary(source);
+
+        _logger.Log(source.IsOnline ? "source check success" : "source check failure");
+        _logger.Log($"source mod count: {source.RequiredMods}");
+
+        if (!validation.IsValid)
+        {
+            SetAppState(AppState.SetupRequired);
             SetStatus("Setup required");
+        }
+        else if (source.IsOnline)
+        {
+            SetAppState(AppState.InstanceNotScanned);
+            SetStatus("Scan needed");
+        }
+        else
+        {
+            SetAppState(AppState.SourceOffline);
+            SetStatus("Source offline");
+        }
 
         await Task.CompletedTask;
     }
@@ -87,6 +113,7 @@ public partial class MainWindow : Window
             MinecraftDirTextBox.Text = resolved;
             _settings.MinecraftDir = resolved;
             SaveSettings();
+            RefreshLocalSetupState();
         }
     }
 
@@ -115,6 +142,7 @@ public partial class MainWindow : Window
         LauncherPathTextBox.Text = dlg.FileName;
         _settings.LauncherPath = dlg.FileName;
         SaveSettings();
+        RefreshLocalSetupState();
         _logger.Log($"Launcher set: {dlg.FileName}");
     }
 
@@ -167,6 +195,13 @@ public partial class MainWindow : Window
 
         try
         {
+            if (launchAfter && !ValidateLocalSetup().CanUpdateAndPlay)
+            {
+                _logger.Log("ERROR: Launcher path is not set or invalid.");
+                SetStatus("Launcher missing - go to Settings or use Update Only.");
+                return;
+            }
+
             var success = await _updater.RunUpdateAsync();
 
             if (success)
@@ -204,6 +239,7 @@ public partial class MainWindow : Window
         SetBusy(true);
         SetBusyPanel(true, "Checking source of truth and local files...");
         SetStatus("Checking files...");
+        SetAppState(AppState.ScanningInstance);
 
         try
         {
@@ -212,16 +248,26 @@ public partial class MainWindow : Window
             SetCompareDashboard(result);
 
             if (result.MissingModCount > 0 || result.OutdatedModCount > 0)
+            {
+                SetAppState(AppState.UpdatesNeeded);
                 SetStatus("Updates needed before playing");
+            }
             else if (result.ChangedOtherFileCount > 0)
+            {
+                SetAppState(AppState.PackFilesNeedUpdate);
                 SetStatus("Pack files need updating");
+            }
             else
+            {
+                SetAppState(AppState.ReadyToPlay);
                 SetStatus("Ready to play");
+            }
         }
         catch (Exception ex)
         {
             _logger.Log($"ERROR compare failed: {ex.Message}");
             SetCompareDashboard(new CompareResult());
+            SetAppState(AppState.Error);
             SetStatus("Compare failed. Send debug report to server owner.");
         }
         finally
@@ -233,16 +279,92 @@ public partial class MainWindow : Window
 
     private void SetStatus(string text)
     {
-        StatusTextBlock.Text = $"Status: {text}";
+        TopBannerText.Text = text;
+    }
+
+    private void SetAppState(AppState state)
+    {
+        AppState = state;
+        TopBannerText.Text = state switch
+        {
+            AppState.SetupRequired => "Setup required",
+            AppState.SourceChecking => "Checking pack source...",
+            AppState.SourceOnline => "Pack source online. Scan needed.",
+            AppState.SourceOffline => "Pack source offline.",
+            AppState.InstanceNotScanned => "Instance not scanned. Click Scan Mods.",
+            AppState.ScanningInstance => "Scanning instance...",
+            AppState.ReadyToPlay => "Ready to play.",
+            AppState.UpdatesNeeded => "Updates needed before playing.",
+            AppState.PackFilesNeedUpdate => "Pack files need updating.",
+            AppState.Error => "Error",
+            _ => "Can I play?"
+        };
+        TopBannerIconText.Text = state switch
+        {
+            AppState.ReadyToPlay => "✓",
+            AppState.SourceOnline => "●",
+            AppState.InstanceNotScanned => "⚠",
+            AppState.ScanningInstance => "•",
+            AppState.SetupRequired => "⚠",
+            AppState.UpdatesNeeded => "⚠",
+            AppState.PackFilesNeedUpdate => "⚠",
+            AppState.SourceOffline => "✕",
+            AppState.Error => "✕",
+            _ => "•"
+        };
+        TopBannerIconText.Foreground = state switch
+        {
+            AppState.ReadyToPlay => System.Windows.Media.Brushes.LightGreen,
+            AppState.SourceOnline => System.Windows.Media.Brushes.LightGreen,
+            AppState.InstanceNotScanned => System.Windows.Media.Brushes.IndianRed,
+            AppState.ScanningInstance => System.Windows.Media.Brushes.LightSkyBlue,
+            AppState.SetupRequired => System.Windows.Media.Brushes.IndianRed,
+            AppState.UpdatesNeeded => System.Windows.Media.Brushes.IndianRed,
+            AppState.PackFilesNeedUpdate => System.Windows.Media.Brushes.Goldenrod,
+            AppState.SourceOffline => System.Windows.Media.Brushes.IndianRed,
+            AppState.Error => System.Windows.Media.Brushes.IndianRed,
+            _ => System.Windows.Media.Brushes.Gray
+        };
     }
 
     private void SetBusy(bool busy)
     {
-        CompareModsButton.IsEnabled = !busy;
-        UpdateOnlyButton.IsEnabled = !busy;
-        UpdateAndPlayButton.IsEnabled = !busy;
+        _isBusy = busy;
+        var validation = ValidateLocalSetup();
+
+        CompareModsButton.IsEnabled = !busy && validation.IsValid;
+        UpdateOnlyButton.IsEnabled = !busy && validation.IsValid;
+        UpdateAndPlayButton.IsEnabled = !busy && validation.IsValid && validation.CanUpdateAndPlay;
         MinecraftBrowseButton.IsEnabled = !busy;
         LauncherBrowseButton.IsEnabled = !busy;
+    }
+
+    private void SetSourceSummary(SourceSummary summary)
+    {
+        if (!summary.IsOnline)
+            SetAppState(AppState.SourceOffline);
+        else if (AppState != AppState.SetupRequired && AppState != AppState.ScanningInstance)
+            SetAppState(AppState.SourceOnline);
+
+        var packName = FirstOrFallback(summary.PackName, "DRX Reforged");
+        PackSourceLineText.Text = $"{packName} Source:";
+        PackSourceIconText.Text = summary.IsOnline ? "●" : "✕";
+        PackSourceStatusText.Text = summary.IsOnline ? "Online" : "Offline";
+        PackSourceIconText.Foreground = summary.IsOnline
+            ? System.Windows.Media.Brushes.LightGreen
+            : System.Windows.Media.Brushes.IndianRed;
+        PackSourceStatusText.Foreground = summary.IsOnline
+            ? System.Windows.Media.Brushes.LightGreen
+            : System.Windows.Media.Brushes.IndianRed;
+        MinecraftVersionText.Text = $"Minecraft: {FirstOrFallback(summary.MinecraftVersion, "Not checked")}";
+        LoaderVersionText.Text = $"Loader: {FirstOrFallback(summary.LoaderDisplay, "Not checked")}";
+        RequiredCountText.Text = summary.RequiredMods.ToString();
+        OtherFilesSummaryText.Text = summary.IsOnline
+            ? $"{summary.OtherPackFiles} other pack files are tracked. Scan Mods to check this instance."
+            : "Pack file summary is unavailable while the source is offline.";
+        LastCheckedText.Text = summary.LastChecked == DateTimeOffset.MinValue
+            ? "Last checked: Not checked"
+            : $"Last checked: {summary.LastChecked:t}";
     }
 
     private SetupValidationResult ValidateLocalSetup()
@@ -262,20 +384,58 @@ public partial class MainWindow : Window
             LauncherState = !launcherSet ? "Missing" : !launcherExists ? "Invalid" : "Set",
             PackUrlState = packUrlSet ? "Set" : "Missing",
             IsValid = minecraftSet && minecraftExists && minecraftLooksRight && packUrlSet,
+            CanUpdateAndPlay = launcherSet && launcherExists,
         };
     }
 
     private void UpdateLocalSetupState(SetupValidationResult result)
     {
-        MinecraftFolderStateText.Text = $"Minecraft Folder: {result.MinecraftFolderState}";
-        LauncherStateText.Text = $"Launcher: {result.LauncherState}";
-        PackUrlStateText.Text = $"Pack URL: {result.PackUrlState}";
+        RequirementWarningText.Text = BuildRequirementWarning(result);
+        CompareModsButton.IsEnabled = !_isBusy && result.IsValid;
+        UpdateOnlyButton.IsEnabled = !_isBusy && result.IsValid;
+        UpdateAndPlayButton.IsEnabled = !_isBusy && result.IsValid && result.CanUpdateAndPlay;
+    }
+
+    private void RefreshLocalSetupState()
+    {
+        var validation = ValidateLocalSetup();
+        UpdateLocalSetupState(validation);
+
+        if (!validation.IsValid)
+        {
+            SetAppState(AppState.SetupRequired);
+            SetStatus("Setup required");
+        }
+        else if (AppState == AppState.SetupRequired || AppState == AppState.Error)
+        {
+            SetAppState(AppState.InstanceNotScanned);
+            SetStatus("Scan needed");
+        }
+    }
+
+    private static string BuildRequirementWarning(SetupValidationResult result)
+    {
+        if (result.MinecraftFolderState == "Missing")
+            return "! Minecraft instance not found. Go to Settings and select your Minecraft folder.";
+
+        if (result.MinecraftFolderState == "Invalid")
+            return "! Minecraft instance is invalid. Go to Settings and select the folder that contains mods or config.";
+
+        if (result.PackUrlState == "Missing")
+            return "! Pack URL is missing.";
+
+        return string.Empty;
     }
 
     private static bool LooksLikeMinecraftDir(string path)
     {
         return Directory.Exists(Path.Combine(path, "mods"))
             || Directory.Exists(Path.Combine(path, "config"));
+    }
+
+    private static string FirstOrFallback(string value, string fallback)
+    {
+        return string.IsNullOrWhiteSpace(value) ? fallback : value;
     }
 
     private void SetBusyPanel(bool visible, string? message = null)
@@ -358,6 +518,7 @@ public partial class MainWindow : Window
         public string LauncherState { get; init; } = string.Empty;
         public string PackUrlState { get; init; } = string.Empty;
         public bool IsValid { get; init; }
+        public bool CanUpdateAndPlay { get; init; }
     }
 
 }
