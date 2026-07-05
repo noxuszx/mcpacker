@@ -9,7 +9,7 @@ The app compares a selected Minecraft folder against the hosted Packwiz source, 
 Hosted Packwiz URL:
 
 ```text
-https://noxuszx.github.io/drx-mods-client/minecraft/pack.toml
+https://raw.githubusercontent.com/noxuszx/drx-mods-client/main/minecraft/pack.toml
 ```
 
 Pack source repo/layout notes are tracked in `AGENTS.md`.

@@ -17,6 +17,7 @@ public sealed class CompareService
 
     public async Task<CompareResult> CompareAsync(
         string minecraftDir,
+        IProgress<string>? progress = null,
         CancellationToken ct = default
     )
     {
@@ -25,12 +26,16 @@ public sealed class CompareService
 
         var result = new CompareResult();
 
+        progress?.Report("Preparing scan...");
+
         var packUri = new Uri(_settings.PackUrl, UriKind.Absolute);
+        progress?.Report("Downloading pack source...");
         _logger.Log($"Downloading pack.toml: {packUri}");
         var pack = await _reader.ReadPackManifestAsync(packUri, ct);
         _logger.Log("Downloaded pack.toml");
 
         var indexUri = new Uri(packUri, pack.IndexFile);
+        progress?.Report("Downloading required file list...");
         _logger.Log($"Downloading index.toml: {indexUri}");
         var index = await _reader.ReadIndexManifestAsync(indexUri, ct);
         _logger.Log("Downloaded index.toml");
@@ -41,8 +46,14 @@ public sealed class CompareService
 
         var requiredModFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var entry in index.Files)
+        var modEntries = index.Files.Where(IsModEntry).ToList();
+
+        progress?.Report("Checking required mods...");
+        foreach (var entry in modEntries)
         {
+            if (result.RequiredFiles.Count > 0 && result.RequiredFiles.Count % 50 == 0)
+                progress?.Report($"Checking required mods {result.RequiredFiles.Count} of {modEntries.Count}...");
+
             var status = await CompareEntryAsync(indexUri, minecraftDir, entry, ct);
             result.RequiredFiles.Add(status);
 
@@ -63,6 +74,7 @@ public sealed class CompareService
                 requiredModFiles.Add(Path.GetFileName(status.ExpectedLocalPath));
         }
 
+        progress?.Report("Finding extra local mods...");
         var localModsDir = Path.Combine(minecraftDir, "mods");
         if (Directory.Exists(localModsDir))
         {
@@ -80,10 +92,11 @@ public sealed class CompareService
             }
         }
 
+        progress?.Report("Finalizing scan results...");
         var totalFiles = result.RequiredFiles.Count + result.ExtraMods.Count;
         var requiredMods = result.RequiredFiles.Count(r => r.IsMod);
         _logger.Log($"Parsed {requiredMods} required mods");
-        _logger.Log($"Parsed {result.RequiredFiles.Count} required files");
+        _logger.Log($"Parsed {result.RequiredFiles.Count} required mod files");
         _logger.Log($"Compared {totalFiles} total files");
         _logger.Log(
             $"Missing: {result.Missing.Count}, Outdated: {result.Outdated.Count}, Extra: {result.ExtraMods.Count}"
@@ -100,6 +113,7 @@ public sealed class CompareService
         foreach (var extra in result.ExtraMods)
             _logger.Log($"Extra local mod: {extra}");
 
+        progress?.Report("Scan complete.");
         return result;
     }
 

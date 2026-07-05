@@ -39,7 +39,7 @@ public sealed class UpdaterService
             return null;
         }
 
-        // Direct match: folder already contains mods/ or config/
+        // Direct match: folder is already a Minecraft directory.
         if (LooksLikeMinecraftDir(selectedPath))
         {
             _logger.Log($"Selected folder looks like a Minecraft directory: {selectedPath}");
@@ -245,8 +245,14 @@ public sealed class UpdaterService
 
     private static bool LooksLikeMinecraftDir(string path)
     {
-        return Directory.Exists(Path.Combine(path, "mods"))
-            || Directory.Exists(Path.Combine(path, "config"));
+        var folderName = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+
+        return string.Equals(folderName, "minecraft", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(folderName, ".minecraft", StringComparison.OrdinalIgnoreCase)
+            || Directory.Exists(Path.Combine(path, "mods"))
+            || Directory.Exists(Path.Combine(path, "config"))
+            || Directory.Exists(Path.Combine(path, "versions"))
+            || File.Exists(Path.Combine(path, "launcher_profiles.json"));
     }
 
     /// <summary>

@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private readonly UpdaterService _updater;
     private readonly CompareService _compare;
     private readonly SourceSummaryService _sourceSummary;
+    private readonly List<ExtraModSelection> _extraModSelections = [];
     private bool _isBusy;
 
     public MainWindow()
@@ -26,9 +27,7 @@ public partial class MainWindow : Window
         _compare = new CompareService(_settings, _logger);
         _sourceSummary = new SourceSummaryService(_settings, _logger);
 
-        MinecraftDirTextBox.Text = _settings.MinecraftDir;
-        LauncherPathTextBox.Text = _settings.LauncherPath;
-        PackUrlTextBox.Text = _settings.PackUrl;
+        RefreshSettingsFields();
 
         SetCompareDashboard(new CompareResult());
         Loaded += MainWindow_Loaded;
@@ -110,11 +109,18 @@ public partial class MainWindow : Window
         var resolved = _updater.DetectMinecraftDir(dlg.SelectedPath);
         if (resolved is not null)
         {
-            MinecraftDirTextBox.Text = resolved;
             _settings.MinecraftDir = resolved;
+            RefreshSettingsFields();
             SaveSettings();
             RefreshLocalSetupState();
+            _logger.Log($"Minecraft directory set: {resolved}");
+            return;
         }
+
+        RequirementWarningText.Text = "! Minecraft instance was not found in the selected folder. Pick the folder named minecraft or .minecraft.";
+        SetAppState(AppState.SetupRequired);
+        SetStatus("Minecraft folder not detected");
+        _logger.Log($"Selected folder was not a Minecraft instance: {dlg.SelectedPath}");
     }
 
     private void BrowseLauncher_Click(object sender, RoutedEventArgs e)
@@ -139,8 +145,8 @@ public partial class MainWindow : Window
 
         if (dlg.ShowDialog() != true) return;
 
-        LauncherPathTextBox.Text = dlg.FileName;
         _settings.LauncherPath = dlg.FileName;
+        RefreshSettingsFields();
         SaveSettings();
         RefreshLocalSetupState();
         _logger.Log($"Launcher set: {dlg.FileName}");
@@ -159,6 +165,16 @@ public partial class MainWindow : Window
     private async void CompareMods_Click(object sender, RoutedEventArgs e)
     {
         await RunCompareAsync();
+    }
+
+    private async void CheckSource_Click(object sender, RoutedEventArgs e)
+    {
+        await RunSourceCheckAsync();
+    }
+
+    private void DisableSelectedExtraMods_Click(object sender, RoutedEventArgs e)
+    {
+        DisableSelectedExtraMods();
     }
 
     private void ExportDebug_Click(object sender, RoutedEventArgs e)
@@ -206,7 +222,9 @@ public partial class MainWindow : Window
 
             if (success)
             {
-                SetStatus("Update complete.");
+                ResetScanDisplayAfterUpdate();
+                SetAppState(AppState.InstanceNotScanned);
+                SetStatus("Update complete. Scan Mods to verify.");
 
                 if (launchAfter)
                 {
@@ -244,7 +262,12 @@ public partial class MainWindow : Window
         try
         {
             var minecraftDir = _settings.MinecraftDir;
-            var result = await Task.Run(() => _compare.CompareAsync(minecraftDir));
+            var progress = new Progress<string>(message =>
+            {
+                SetBusyPanel(true, message);
+                _logger.Log($"Scan progress: {message}");
+            });
+            var result = await Task.Run(() => _compare.CompareAsync(minecraftDir, progress));
             SetCompareDashboard(result);
 
             if (result.MissingModCount > 0 || result.OutdatedModCount > 0)
@@ -252,15 +275,10 @@ public partial class MainWindow : Window
                 SetAppState(AppState.UpdatesNeeded);
                 SetStatus("Updates needed before playing");
             }
-            else if (result.ChangedOtherFileCount > 0)
-            {
-                SetAppState(AppState.PackFilesNeedUpdate);
-                SetStatus("Pack files need updating");
-            }
             else
             {
                 SetAppState(AppState.ReadyToPlay);
-                SetStatus("Ready to play");
+                SetStatus("Playable");
             }
         }
         catch (Exception ex)
@@ -269,6 +287,56 @@ public partial class MainWindow : Window
             SetCompareDashboard(new CompareResult());
             SetAppState(AppState.Error);
             SetStatus("Compare failed. Send debug report to server owner.");
+        }
+        finally
+        {
+            SetBusyPanel(false);
+            SetBusy(false);
+        }
+    }
+
+    private async Task RunSourceCheckAsync()
+    {
+        SetBusy(true);
+        SetBusyPanel(true, "Checking pack source...");
+        SetAppState(AppState.SourceChecking);
+        SetStatus("Checking pack source...");
+
+        try
+        {
+            _logger.Log("manual source check started");
+            _logger.Log($"source URL: {_settings.PackUrl}");
+
+            var source = await _sourceSummary.FetchAsync();
+            SetSourceSummary(source);
+
+            _logger.Log(source.IsOnline ? "source check success" : "source check failure");
+            _logger.Log($"source mod count: {source.RequiredMods}");
+
+            var validation = ValidateLocalSetup();
+            UpdateLocalSetupState(validation);
+
+            if (!source.IsOnline)
+            {
+                SetAppState(AppState.SourceOffline);
+                SetStatus("Source offline");
+            }
+            else if (!validation.IsValid)
+            {
+                SetAppState(AppState.SetupRequired);
+                SetStatus("Source online. Setup required.");
+            }
+            else
+            {
+                SetAppState(AppState.InstanceNotScanned);
+                SetStatus($"Source online. {source.RequiredMods} required mods.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Log($"ERROR source check failed: {ex.Message}");
+            SetAppState(AppState.Error);
+            SetStatus("Source check failed. Send debug report to server owner.");
         }
         finally
         {
@@ -293,7 +361,7 @@ public partial class MainWindow : Window
             AppState.SourceOffline => "Pack source offline.",
             AppState.InstanceNotScanned => "Instance not scanned. Click Scan Mods.",
             AppState.ScanningInstance => "Scanning instance...",
-            AppState.ReadyToPlay => "Ready to play.",
+            AppState.ReadyToPlay => "Playable",
             AppState.UpdatesNeeded => "Updates needed before playing.",
             AppState.PackFilesNeedUpdate => "Pack files need updating.",
             AppState.Error => "Error",
@@ -332,9 +400,11 @@ public partial class MainWindow : Window
         _isBusy = busy;
         var validation = ValidateLocalSetup();
 
+        CheckSourceButton.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_settings.PackUrl);
         CompareModsButton.IsEnabled = !busy && validation.IsValid;
         UpdateOnlyButton.IsEnabled = !busy && validation.IsValid;
         UpdateAndPlayButton.IsEnabled = !busy && validation.IsValid && validation.CanUpdateAndPlay;
+        DisableSelectedExtraModsButton.IsEnabled = !busy && _extraModSelections.Any(mod => mod.IsSelected);
         MinecraftBrowseButton.IsEnabled = !busy;
         LauncherBrowseButton.IsEnabled = !busy;
     }
@@ -413,13 +483,20 @@ public partial class MainWindow : Window
         }
     }
 
+    private void RefreshSettingsFields()
+    {
+        MinecraftDirTextBox.Text = _settings.MinecraftDir;
+        LauncherPathTextBox.Text = _settings.LauncherPath;
+        PackUrlTextBox.Text = _settings.PackUrl;
+    }
+
     private static string BuildRequirementWarning(SetupValidationResult result)
     {
         if (result.MinecraftFolderState == "Missing")
             return "! Minecraft instance not found. Go to Settings and select your Minecraft folder.";
 
         if (result.MinecraftFolderState == "Invalid")
-            return "! Minecraft instance is invalid. Go to Settings and select the folder that contains mods or config.";
+            return "! Minecraft instance is invalid. Go to Settings and select the folder named minecraft or .minecraft.";
 
         if (result.PackUrlState == "Missing")
             return "! Pack URL is missing.";
@@ -429,8 +506,14 @@ public partial class MainWindow : Window
 
     private static bool LooksLikeMinecraftDir(string path)
     {
-        return Directory.Exists(Path.Combine(path, "mods"))
-            || Directory.Exists(Path.Combine(path, "config"));
+        var folderName = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+
+        return string.Equals(folderName, "minecraft", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(folderName, ".minecraft", StringComparison.OrdinalIgnoreCase)
+            || Directory.Exists(Path.Combine(path, "mods"))
+            || Directory.Exists(Path.Combine(path, "config"))
+            || Directory.Exists(Path.Combine(path, "versions"))
+            || File.Exists(Path.Combine(path, "launcher_profiles.json"));
     }
 
     private static string FirstOrFallback(string value, string fallback)
@@ -456,19 +539,131 @@ public partial class MainWindow : Window
 
         PopulateIssueItems(MissingItemsListBox, result.MissingMods.Select(item => item.Name), System.Windows.Media.Brushes.IndianRed);
         PopulateIssueItems(OutdatedItemsListBox, result.OutdatedMods.Select(item => item.Name), System.Windows.Media.Brushes.Goldenrod);
-        PopulateIssueItems(ExtraItemsListBox, result.ExtraMods, System.Windows.Media.Brushes.SteelBlue);
+        PopulateExtraModItems(result.ExtraMods);
         OtherFilesSummaryText.Text = BuildOtherFilesSummary(result);
+    }
+
+    private void ResetScanDisplayAfterUpdate()
+    {
+        InstalledCountText.Text = "-";
+        MissingCountText.Text = "-";
+        OutdatedCountText.Text = "-";
+        ExtraCountText.Text = "-";
+
+        PopulateIssueItems(MissingItemsListBox, [], System.Windows.Media.Brushes.IndianRed);
+        PopulateIssueItems(OutdatedItemsListBox, [], System.Windows.Media.Brushes.Goldenrod);
+        PopulateExtraModItems([]);
+        OtherFilesSummaryText.Text = "Update finished. Scan Mods again to verify this instance.";
+    }
+
+    private void PopulateExtraModItems(IEnumerable<string> extraMods)
+    {
+        ExtraItemsListBox.ItemsSource = null;
+        _extraModSelections.Clear();
+        _extraModSelections.AddRange(
+            extraMods
+                .Where(fileName => !string.IsNullOrWhiteSpace(fileName))
+                .Select(fileName => new ExtraModSelection { FileName = fileName, IsSelected = true })
+        );
+
+        if (_extraModSelections.Count == 0)
+        {
+            ExtraItemsListBox.Visibility = Visibility.Collapsed;
+            ExtraModsEmptyText.Visibility = Visibility.Visible;
+            DisableSelectedExtraModsButton.IsEnabled = false;
+            return;
+        }
+
+        ExtraModsEmptyText.Visibility = Visibility.Collapsed;
+        ExtraItemsListBox.Visibility = Visibility.Visible;
+        ExtraItemsListBox.ItemsSource = _extraModSelections;
+        DisableSelectedExtraModsButton.IsEnabled = !_isBusy;
+    }
+
+    private void DisableSelectedExtraMods()
+    {
+        var selected = _extraModSelections.Where(mod => mod.IsSelected).ToList();
+        if (selected.Count == 0)
+        {
+            SetStatus("No extra mods selected.");
+            return;
+        }
+
+        var modsDir = Path.Combine(_settings.MinecraftDir, "mods");
+        var disabledModsDir = Path.Combine(_settings.MinecraftDir, "disabledmods");
+
+        try
+        {
+            Directory.CreateDirectory(disabledModsDir);
+        }
+        catch (Exception ex)
+        {
+            _logger.Log($"ERROR: Could not create disabledmods folder: {ex.Message}");
+            SetStatus("Could not disable extra mods - see log.");
+            return;
+        }
+
+        var moved = 0;
+        foreach (var mod in selected)
+        {
+            var sourcePath = Path.Combine(modsDir, mod.FileName);
+            if (!File.Exists(sourcePath))
+            {
+                _logger.Log($"WARNING: Extra mod no longer exists: {sourcePath}");
+                continue;
+            }
+
+            try
+            {
+                var destinationPath = GetUniqueDestinationPath(disabledModsDir, mod.FileName);
+                File.Move(sourcePath, destinationPath);
+                _logger.Log($"Disabled extra mod: {mod.FileName}");
+                moved++;
+            }
+            catch (Exception ex)
+            {
+                _logger.Log($"ERROR disabling {mod.FileName}: {ex.Message}");
+            }
+        }
+
+        if (moved == 0)
+        {
+            SetStatus("No extra mods were disabled - see log.");
+            return;
+        }
+
+        foreach (var mod in selected)
+            _extraModSelections.Remove(mod);
+
+        var remainingExtraMods = _extraModSelections.Select(mod => mod.FileName).ToList();
+        ExtraCountText.Text = remainingExtraMods.Count.ToString();
+        PopulateExtraModItems(remainingExtraMods);
+        SetStatus($"Disabled {moved} extra mod{(moved == 1 ? string.Empty : "s")}. Scan Mods to refresh.");
+    }
+
+    private static string GetUniqueDestinationPath(string directory, string fileName)
+    {
+        var destinationPath = Path.Combine(directory, fileName);
+        if (!File.Exists(destinationPath))
+            return destinationPath;
+
+        var name = Path.GetFileNameWithoutExtension(fileName);
+        var extension = Path.GetExtension(fileName);
+        var suffix = 1;
+
+        do
+        {
+            destinationPath = Path.Combine(directory, $"{name} ({suffix}){extension}");
+            suffix++;
+        }
+        while (File.Exists(destinationPath));
+
+        return destinationPath;
     }
 
     private static string BuildOtherFilesSummary(CompareResult result)
     {
-        if (result.RequiredOtherFileCount == 0)
-            return "No other pack files are tracked.";
-
-        if (result.ChangedOtherFileCount == 0)
-            return $"{result.RequiredOtherFileCount} tracked files checked. No config, script, datapack, or resource metadata updates needed.";
-
-        return $"{result.ChangedOtherFileCount} of {result.RequiredOtherFileCount} tracked files need updating. They will be fixed when you run Update.";
+        return "Config, script, datapack, and resource metadata checks are skipped for faster scans. Packwiz will still update them when you run Update.";
     }
 
     private static void PopulateIssueItems(System.Windows.Controls.ItemsControl listBox, IEnumerable<string> items, System.Windows.Media.Brush brush)
@@ -519,6 +714,12 @@ public partial class MainWindow : Window
         public string PackUrlState { get; init; } = string.Empty;
         public bool IsValid { get; init; }
         public bool CanUpdateAndPlay { get; init; }
+    }
+
+    public sealed class ExtraModSelection
+    {
+        public string FileName { get; init; } = string.Empty;
+        public bool IsSelected { get; set; }
     }
 
 }

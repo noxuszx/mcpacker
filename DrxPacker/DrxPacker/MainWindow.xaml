@@ -223,17 +223,34 @@
                                        Foreground="#AFAFAF"
                                        Margin="0,0,0,14" />
 
-                            <StackPanel Grid.Row="8" Orientation="Horizontal" Margin="0,0,0,14">
-                                <Button x:Name="CompareModsButton"
-                                        Content="Scan Mods"
-                                        Width="130"
-                                        Height="34"
-                                        HorizontalAlignment="Left"
-                                        Click="CompareMods_Click"
-                                        Style="{StaticResource AccentButtonStyle}"
-                                        Margin="0,0,10,0" />
-                                <Button x:Name="UpdateOnlyButton" Content="Update Only" Width="130" Height="34" Click="UpdateOnly_Click" Style="{StaticResource AccentButtonStyle}" Margin="0,0,10,0" />
-                                <Button x:Name="UpdateAndPlayButton" Content="Update and Play" Width="130" Height="34" Click="UpdateAndPlay_Click" Style="{StaticResource AccentButtonStyle}" />
+                            <StackPanel Grid.Row="8" Margin="0,0,0,14">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <Button x:Name="CompareModsButton"
+                                            Content="Scan Mods"
+                                            Width="120"
+                                            Height="34"
+                                            HorizontalAlignment="Left"
+                                            Click="CompareMods_Click"
+                                            Style="{StaticResource AccentButtonStyle}"
+                                            Margin="0,0,10,0" />
+                                    <Button x:Name="CheckSourceButton"
+                                            Content="Check Source"
+                                            Width="120"
+                                            Height="34"
+                                            Click="CheckSource_Click"
+                                            Margin="0,0,10,0" />
+                                    <Button x:Name="UpdateOnlyButton" Content="Update Mods" Width="120" Height="34" Click="UpdateOnly_Click" Style="{StaticResource AccentButtonStyle}" Margin="0,0,10,0" />
+                                    <Button x:Name="UpdateAndPlayButton" Content="Update and Play" Width="120" Height="34" Click="UpdateAndPlay_Click" Style="{StaticResource AccentButtonStyle}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="ⓘ"
+                                               Foreground="#61AFEF"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,6,0" />
+                                    <TextBlock Text="If Minecraft still cannot connect after mods are complete, check your internet.&#x0a;Ask Nox to verify if the pack source is online and deployed."
+                                               Foreground="#61AFEF"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                             </StackPanel>
 
                             <TextBlock Grid.Row="9" Text="Issues" FontSize="16" FontWeight="Bold" Margin="0,0,0,8" />
@@ -282,11 +299,44 @@
                                                        FontSize="14"
                                                        FontWeight="SemiBold" />
                                         </StackPanel>
-                                        <TextBlock Text="Not part of the server pack. The updater leaves these alone."
+                                        <TextBlock Text="Not part of the server pack. Select any extras you want to move out of the mods folder."
                                                    Foreground="#AFAFAF"
                                                    TextWrapping="Wrap"
                                                    Margin="0,0,0,8" />
-                                        <ItemsControl x:Name="ExtraItemsListBox" />
+                                        <TextBlock x:Name="ExtraModsEmptyText"
+                                                   Text="Nothing to show."
+                                                   Foreground="#AFAFAF"
+                                                   Margin="0,2,0,0" />
+                                        <ItemsControl x:Name="ExtraItemsListBox"
+                                                      Visibility="Collapsed">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,2,0,2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0"
+                                                                   Text="{Binding FileName}"
+                                                                   Foreground="#61AFEF"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="0,0,12,0" />
+                                                        <CheckBox Grid.Column="1"
+                                                                  IsChecked="{Binding IsSelected}"
+                                                                  VerticalAlignment="Center"
+                                                                  HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button x:Name="DisableSelectedExtraModsButton"
+                                                Content="Disable Selected Extra Mods"
+                                                Width="190"
+                                                Height="30"
+                                                HorizontalAlignment="Left"
+                                                Margin="0,10,0,0"
+                                                Click="DisableSelectedExtraMods_Click" />
                                     </StackPanel>
                                 </Border>
 
