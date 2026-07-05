@@ -1,0 +1,341 @@
+<Window x:Class="DrxPacker.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DRX Packer"
+        Width="680" Height="560"
+        MinWidth="560" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        Background="#1E1E1E"
+        Foreground="#DCDCDC">
+    <Window.Resources>
+        <Style TargetType="TabControl">
+            <Setter Property="Background" Value="#1E1E1E" />
+            <Setter Property="BorderBrush" Value="#3C3C3C" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="#DCDCDC" />
+            <Setter Property="HeaderTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" Foreground="#DCDCDC" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Border"
+                                Background="#2D2D30"
+                                BorderBrush="#3C3C3C"
+                                BorderThickness="1,1,1,0"
+                                CornerRadius="3,3,0,0"
+                                Padding="14,6"
+                                Margin="0,0,4,0">
+                            <ContentPresenter ContentSource="Header"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#1E1E1E" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#3C3C3C" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#383838" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Background" Value="#3C3C3C" />
+            <Setter Property="Foreground" Value="#DCDCDC" />
+            <Setter Property="BorderBrush" Value="#5A5A5A" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style x:Key="AccentButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#0078D4" />
+            <Setter Property="BorderBrush" Value="#0078D4" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#2D2D30" />
+            <Setter Property="Foreground" Value="#DCDCDC" />
+            <Setter Property="BorderBrush" Value="#4A4A4A" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6,4" />
+        </Style>
+        <Style x:Key="BusyPanelStyle" TargetType="Border">
+            <Setter Property="Background" Value="#252526" />
+            <Setter Property="BorderBrush" Value="#3C3C3C" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+        <Style x:Key="IssueSectionStyle" TargetType="Border">
+            <Setter Property="Background" Value="#252526" />
+            <Setter Property="BorderBrush" Value="#3C3C3C" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+    </Window.Resources>
+
+    <Border Background="#1E1E1E" BorderThickness="0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="36" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Background="#252526" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="DRX Packer"
+                           VerticalAlignment="Center"
+                           Margin="12,0,0,0"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Foreground="#DCDCDC" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="_" Width="42" Height="36" Click="MinimizeButton_Click"/>
+                    <Button Content="X" Width="42" Height="36" Click="CloseButton_Click"/>
+                </StackPanel>
+            </Grid>
+
+            <TabControl Grid.Row="1" Margin="0" Background="#1E1E1E">
+                <TabItem Header="Status">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Grid Margin="20">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Text="Can I play?" FontSize="20" FontWeight="Bold" Margin="0,0,0,12" />
+                            <TextBlock Grid.Row="1" x:Name="StatusTextBlock" Text="Status: Not checked yet" Foreground="#AFAFAF" Margin="0,0,0,12" />
+
+                            <StackPanel Grid.Row="2" Orientation="Vertical" Margin="0,0,0,14">
+                                <TextBlock Text="Pack Status" FontSize="16" FontWeight="Bold" Margin="0,0,0,8" />
+                                <Button x:Name="CompareModsButton"
+                                        Content="Scan Mods"
+                                        Width="130"
+                                        Height="34"
+                                        HorizontalAlignment="Left"
+                                        Click="CompareMods_Click"
+                                        Style="{StaticResource AccentButtonStyle}" />
+                            </StackPanel>
+
+                            <Border Grid.Row="3"
+                                    x:Name="BusyPanel"
+                                    Style="{StaticResource BusyPanelStyle}"
+                                    Visibility="Collapsed"
+                                    Margin="0,0,0,14">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock x:Name="BusyTitleText"
+                                               Text="Working..."
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,6" />
+                                    <ProgressBar Grid.Row="1"
+                                                 Height="6"
+                                                 IsIndeterminate="True"
+                                                 Foreground="#0078D4"
+                                                 Background="#1E1E1E" />
+                                </Grid>
+                            </Border>
+
+                            <UniformGrid Grid.Row="4" Columns="5" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Mods Required" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="RequiredCountText" Text="0" FontSize="18" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Mods Installed" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="InstalledCountText" Text="0" FontSize="18" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Mods Missing" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="MissingCountText" Text="0" FontSize="18" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Mods Outdated" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="OutdatedCountText" Text="0" FontSize="18" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Extra Mods" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="ExtraCountText" Text="0" FontSize="18" />
+                                </StackPanel>
+                            </UniformGrid>
+
+                            <TextBlock Grid.Row="5"
+                                       Text="Missing mods need to be downloaded. Outdated mods are installed, but not the server version. Extra mods are left alone."
+                                       TextWrapping="Wrap"
+                                       Foreground="#AFAFAF"
+                                       Margin="0,0,0,14" />
+
+                            <TextBlock Grid.Row="6" Text="Issues" FontSize="16" FontWeight="Bold" Margin="0,0,0,8" />
+
+                            <StackPanel Grid.Row="7" Margin="0,0,0,14">
+                                <Border Style="{StaticResource IssueSectionStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="Missing Mods"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,2" />
+                                        <TextBlock Text="Needs to be downloaded before you can play."
+                                                   Foreground="#AFAFAF"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,8" />
+                                        <ItemsControl x:Name="MissingItemsListBox" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource IssueSectionStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="Outdated Mods"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,2" />
+                                        <TextBlock Text="Installed, but not the version required by the server."
+                                                   Foreground="#AFAFAF"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,8" />
+                                        <ItemsControl x:Name="OutdatedItemsListBox" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource IssueSectionStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="Extra Mods"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,2" />
+                                        <TextBlock Text="Not part of the server pack. The updater leaves these alone."
+                                                   Foreground="#AFAFAF"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,8" />
+                                        <ItemsControl x:Name="ExtraItemsListBox" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource IssueSectionStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="Other Pack Files"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,2" />
+                                        <TextBlock Text="Configs, scripts, resource metadata, and datapack files. These matter for the pack, but mods are the main join requirement."
+                                                   Foreground="#AFAFAF"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,8" />
+                                        <TextBlock x:Name="OtherFilesSummaryText"
+                                                   Text="Not checked yet."
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="8" Orientation="Horizontal">
+                                <Button x:Name="UpdateOnlyButton" Content="Update Only" Width="130" Height="36" Click="UpdateOnly_Click" Style="{StaticResource AccentButtonStyle}" Margin="0,0,10,0" />
+                                <Button x:Name="UpdateAndPlayButton" Content="Update and Play" Width="130" Height="36" Click="UpdateAndPlay_Click" Style="{StaticResource AccentButtonStyle}" />
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Settings">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Grid Margin="20">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Text="Settings" FontSize="20" FontWeight="Bold" Margin="0,0,0,18" />
+
+                            <TextBlock Grid.Row="1" Text="Minecraft Folder" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <Grid Grid.Row="2" Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="80" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="MinecraftDirTextBox" IsReadOnly="True" Height="28" Margin="0,0,10,0" />
+                                <Button x:Name="MinecraftBrowseButton" Grid.Column="1" Content="Browse" Height="28" Click="BrowseMinecraft_Click" />
+                            </Grid>
+
+                            <TextBlock Grid.Row="3" Text="Launcher Path" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <Grid Grid.Row="4" Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="80" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="LauncherPathTextBox" IsReadOnly="True" Height="28" Margin="0,0,10,0" />
+                                <Button x:Name="LauncherBrowseButton" Grid.Column="1" Content="Browse" Height="28" Click="BrowseLauncher_Click" />
+                            </Grid>
+
+                            <TextBlock Grid.Row="5" Text="Pack URL" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <TextBox Grid.Row="6" x:Name="PackUrlTextBox" IsReadOnly="True" Height="28" />
+                        </Grid>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Logs">
+                    <Grid Margin="20">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBox x:Name="LogTextBox"
+                                 Grid.Row="0"
+                                 IsReadOnly="True"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Disabled"
+                                 TextWrapping="Wrap"
+                                 AcceptsReturn="True"
+                                 Background="#0F0F0F"
+                                 Foreground="#C8DCC8"
+                                 FontFamily="Consolas"
+                                 FontSize="12" />
+
+                        <Button Grid.Row="1"
+                                Content="Export Debug Report"
+                                Width="160"
+                                Height="34"
+                                Margin="0,10,0,0"
+                                HorizontalAlignment="Left"
+                                Click="ExportDebug_Click" />
+                    </Grid>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </Border>
+</Window>

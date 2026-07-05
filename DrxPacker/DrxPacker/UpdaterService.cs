@@ -1,0 +1,312 @@
+using System.Diagnostics;
+using System.IO;
+
+namespace DrxPacker;
+
+/// <summary>
+/// Runs the packwiz-installer-bootstrap.jar and optionally launches the game client.
+/// </summary>
+public sealed class UpdaterService
+{
+    private readonly AppSettings _settings;
+    private readonly Logger _logger;
+
+    /// <summary>Tracks the last command line executed (for debug report).</summary>
+    public string LastCommand { get; private set; } = string.Empty;
+
+    /// <summary>Tracks the last process exit code (for debug report).</summary>
+    public int? LastExitCode { get; private set; }
+
+    public UpdaterService(AppSettings settings, Logger logger)
+    {
+        _settings = settings;
+        _logger = logger;
+    }
+
+    // ------------------------------------------------------------------
+    //  Folder detection
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Validate or auto-detect the minecraft directory from a user-selected folder.
+    /// Returns the resolved path, or null if nothing suitable was found.
+    /// </summary>
+    public string? DetectMinecraftDir(string selectedPath)
+    {
+        if (!Directory.Exists(selectedPath))
+        {
+            _logger.Log($"Path does not exist: {selectedPath}");
+            return null;
+        }
+
+        // Direct match: folder already contains mods/ or config/
+        if (LooksLikeMinecraftDir(selectedPath))
+        {
+            _logger.Log($"Selected folder looks like a Minecraft directory: {selectedPath}");
+            return selectedPath;
+        }
+
+        // Scan up to 2 levels deep for a subfolder named "minecraft" or ".minecraft"
+        var candidates = new List<string>();
+
+        foreach (var sub in SafeEnumerateDirs(selectedPath, 2))
+        {
+            var name = Path.GetFileName(sub).ToLowerInvariant();
+            if (name is "minecraft" or ".minecraft" && LooksLikeMinecraftDir(sub))
+            {
+                candidates.Add(sub);
+            }
+        }
+
+        if (candidates.Count == 1)
+        {
+            _logger.Log($"Auto-detected Minecraft directory: {candidates[0]}");
+            return candidates[0];
+        }
+
+        if (candidates.Count > 1)
+        {
+            _logger.Log("Multiple candidate Minecraft directories found:");
+            foreach (var c in candidates)
+                _logger.Log($"  • {c}");
+            _logger.Log("Please select a more specific folder.");
+            return null;
+        }
+
+        _logger.Log("Could not detect a Minecraft directory in the selected path.");
+        return null;
+    }
+
+    // ------------------------------------------------------------------
+    //  Update
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Run the packwiz-installer-bootstrap updater. Returns true on success (exit code 0).
+    /// </summary>
+    public async Task<bool> RunUpdateAsync(CancellationToken ct = default)
+    {
+        var jarPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "tools",
+            "packwiz-installer-bootstrap.jar"
+        );
+
+        if (!File.Exists(jarPath))
+        {
+            _logger.Log($"ERROR: packwiz-installer-bootstrap.jar not found at: {jarPath}");
+            _logger.Log("Place the jar in the tools/ folder next to the exe and try again.");
+            return false;
+        }
+
+        if (
+            string.IsNullOrWhiteSpace(_settings.MinecraftDir)
+            || !Directory.Exists(_settings.MinecraftDir)
+        )
+        {
+            _logger.Log("ERROR: Minecraft directory is not set or does not exist.");
+            return false;
+        }
+
+        var args = $"-jar \"{jarPath}\" \"{_settings.PackUrl}\"";
+        LastCommand = $"java {args}";
+        _logger.Log($"Running: {LastCommand}");
+        _logger.Log($"Working directory: {_settings.MinecraftDir}");
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "java",
+                Arguments = args,
+                WorkingDirectory = _settings.MinecraftDir,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+
+            using var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
+
+            proc.OutputDataReceived += (_, e) =>
+            {
+                if (e.Data is not null)
+                    _logger.Log(e.Data);
+            };
+            proc.ErrorDataReceived += (_, e) =>
+            {
+                if (e.Data is not null)
+                    _logger.Log($"[stderr] {e.Data}");
+            };
+
+            proc.Start();
+            proc.BeginOutputReadLine();
+            proc.BeginErrorReadLine();
+
+            await proc.WaitForExitAsync(ct);
+
+            LastExitCode = proc.ExitCode;
+            _logger.Log($"Process exited with code {proc.ExitCode}.");
+
+            return proc.ExitCode == 0;
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.Log("Update was cancelled.");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _logger.Log($"ERROR: {ex.Message}");
+            _logger.Log("Is Java installed and on your PATH?");
+            LastExitCode = -1;
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  Launch
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Launch the configured game client / launcher executable.
+    /// </summary>
+    public bool LaunchGame()
+    {
+        if (string.IsNullOrWhiteSpace(_settings.LauncherPath))
+        {
+            _logger.Log("ERROR: Launcher path is not set.");
+            return false;
+        }
+
+        if (!File.Exists(_settings.LauncherPath))
+        {
+            _logger.Log($"ERROR: Launcher not found at: {_settings.LauncherPath}");
+            return false;
+        }
+
+        try
+        {
+            _logger.Log($"Launching: {_settings.LauncherPath}");
+            Process.Start(
+                new ProcessStartInfo { FileName = _settings.LauncherPath, UseShellExecute = true }
+            );
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.Log($"ERROR launching game: {ex.Message}");
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  Debug report
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Generate a debug report string containing diagnostics.
+    /// </summary>
+    public string BuildDebugReport()
+    {
+        var javaVersion = GetJavaVersion();
+
+        return string.Join(
+            Environment.NewLine,
+            "=== DRX Packer — Debug Report ===",
+            "",
+            $"App Version:      0.1.0",
+            $"Timestamp:        {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
+            $"OS:               {Environment.OSVersion}",
+            $".NET Runtime:     {Environment.Version}",
+            "",
+            "--- Settings ---",
+            $"Minecraft Dir:    {_settings.MinecraftDir}",
+            $"Launcher Path:    {_settings.LauncherPath}",
+            $"Pack URL:         {_settings.PackUrl}",
+            "",
+            "--- Java ---",
+            $"Java Check:       {javaVersion}",
+            "",
+            "--- Last Run ---",
+            $"Command:          {LastCommand}",
+            $"Exit Code:        {LastExitCode?.ToString() ?? "(none)"}",
+            "",
+            "--- Full Log ---",
+            _logger.GetFullLog(),
+            "",
+            "=== End of Report ==="
+        );
+    }
+
+    // ------------------------------------------------------------------
+    //  Helpers
+    // ------------------------------------------------------------------
+
+    private static bool LooksLikeMinecraftDir(string path)
+    {
+        return Directory.Exists(Path.Combine(path, "mods"))
+            || Directory.Exists(Path.Combine(path, "config"));
+    }
+
+    /// <summary>
+    /// Safely enumerate directories up to <paramref name="maxDepth"/> levels deep,
+    /// swallowing access-denied errors.
+    /// </summary>
+    private static IEnumerable<string> SafeEnumerateDirs(string root, int maxDepth)
+    {
+        if (maxDepth <= 0)
+            yield break;
+
+        string[] dirs;
+        try
+        {
+            dirs = Directory.GetDirectories(root);
+        }
+        catch
+        {
+            yield break;
+        }
+
+        foreach (var d in dirs)
+        {
+            yield return d;
+            foreach (var sub in SafeEnumerateDirs(d, maxDepth - 1))
+                yield return sub;
+        }
+    }
+
+    private static string GetJavaVersion()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "java",
+                Arguments = "-version",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+
+            using var proc = Process.Start(psi);
+            if (proc is null)
+                return "Could not start java process";
+
+            // java -version writes to stderr
+            var stderr = proc.StandardError.ReadToEnd();
+            proc.WaitForExit(5000);
+
+            var firstLine = stderr
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault()
+                ?.Trim();
+            return string.IsNullOrEmpty(firstLine) ? "No output from java -version" : firstLine;
+        }
+        catch (Exception ex)
+        {
+            return $"Java not found: {ex.Message}";
+        }
+    }
+}

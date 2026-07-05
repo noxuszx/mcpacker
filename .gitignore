@@ -1,0 +1,36 @@
+# Visual Studio / local IDE state
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.rsuser
+
+# Build output
+bin/
+obj/
+**/bin/
+**/obj/
+
+# Publish/release archives
+*.zip
+*.7z
+*.rar
+*.msi
+*.exe
+!DrxPacker/DrxPacker/tools/packwiz-installer-bootstrap.jar
+
+# Debug symbols and logs
+*.pdb
+*.log
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+
+# Portable runtime settings generated next to the app
+settings.json
+**/settings.json
