@@ -4,13 +4,13 @@ DRX Reforged client pack source:
 
 - Prism instance: `C:\Users\uhabc\AppData\Roaming\PrismLauncher\instances\DRX - Reforged (Client)`
 - Packwiz root inside that instance: `minecraft/`
-- Hosted pack URL: `https://raw.githubusercontent.com/noxuszx/drx-mods-client/main/minecraft/pack.toml`
+- Hosted pack URL: `https://drx-mods-client.blankxv.workers.dev/minecraft/pack.toml`
 
 Packwiz/client updater notes:
 
 - Use the hosted pack URL above when configuring packwiz-installer or the future wrapper app.
 - Run `packwiz refresh` from the Prism instance's `minecraft/` folder before committing pack changes.
-- The hosted URL uses `raw.githubusercontent.com` to avoid GitHub Pages deployment failures. The path includes `/minecraft/pack.toml` because the packwiz root is `minecraft/`.
+- The hosted URL uses Cloudflare Pages. The path includes `/minecraft/pack.toml` because the packwiz root is `minecraft/`.
 
 Updater UI checklist:
 

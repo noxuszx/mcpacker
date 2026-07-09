@@ -7,7 +7,7 @@ public sealed class CompareService
 {
     private readonly AppSettings _settings;
     private readonly Logger _logger;
-    private readonly PackwizManifestReader _reader = new();
+    private readonly DrxIndexReader _reader = new();
 
     public CompareService(AppSettings settings, Logger logger)
     {
@@ -29,32 +29,24 @@ public sealed class CompareService
         progress?.Report("Preparing scan...");
 
         var packUri = new Uri(_settings.PackUrl, UriKind.Absolute);
-        progress?.Report("Downloading pack source...");
-        _logger.Log($"Downloading pack.toml: {packUri}");
-        var pack = await _reader.ReadPackManifestAsync(packUri, ct);
-        _logger.Log("Downloaded pack.toml");
-
-        var indexUri = new Uri(packUri, pack.IndexFile);
+        var indexUri = DrxIndexReader.GetIndexUriFromPackUri(packUri);
         progress?.Report("Downloading required file list...");
-        _logger.Log($"Downloading index.toml: {indexUri}");
-        var index = await _reader.ReadIndexManifestAsync(indexUri, ct);
-        _logger.Log("Downloaded index.toml");
-        _logger.Log($"Index entries found: {index.Files.Count}");
-        _logger.Log(
-            $"Index mod entries found: {index.Files.Count(IsModEntry)}"
-        );
+        _logger.Log($"Downloading drx-index.json: {indexUri}");
+        var index = await _reader.ReadAsync(indexUri, ct);
+        _logger.Log("Downloaded drx-index.json");
+        _logger.Log($"DRX index schema version: {index.SchemaVersion}");
+        _logger.Log($"DRX index mod entries found: {index.Mods.Count}");
+        _logger.Log($"DRX index other file count: {index.DisplayOtherFileCount}");
 
         var requiredModFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        var modEntries = index.Files.Where(IsModEntry).ToList();
-
         progress?.Report("Checking required mods...");
-        foreach (var entry in modEntries)
+        foreach (var mod in index.Mods)
         {
             if (result.RequiredFiles.Count > 0 && result.RequiredFiles.Count % 50 == 0)
-                progress?.Report($"Checking required mods {result.RequiredFiles.Count} of {modEntries.Count}...");
+                progress?.Report($"Checking required mods {result.RequiredFiles.Count} of {index.Mods.Count}...");
 
-            var status = await CompareEntryAsync(indexUri, minecraftDir, entry, ct);
+            var status = CompareMod(minecraftDir, mod);
             result.RequiredFiles.Add(status);
 
             switch (status.State)
@@ -94,9 +86,8 @@ public sealed class CompareService
 
         progress?.Report("Finalizing scan results...");
         var totalFiles = result.RequiredFiles.Count + result.ExtraMods.Count;
-        var requiredMods = result.RequiredFiles.Count(r => r.IsMod);
-        _logger.Log($"Parsed {requiredMods} required mods");
-        _logger.Log($"Parsed {result.RequiredFiles.Count} required mod files");
+        _logger.Log($"Parsed {result.RequiredModCount} required mods");
+        _logger.Log($"Source tracks {index.DisplayOtherFileCount} other pack files");
         _logger.Log($"Compared {totalFiles} total files");
         _logger.Log(
             $"Missing: {result.Missing.Count}, Outdated: {result.Outdated.Count}, Extra: {result.ExtraMods.Count}"
@@ -117,84 +108,18 @@ public sealed class CompareService
         return result;
     }
 
-    private async Task<PackFileStatus> CompareEntryAsync(
-        Uri indexUri,
-        string minecraftDir,
-        PackwizIndexFile entry,
-        CancellationToken ct
-    )
+    private PackFileStatus CompareMod(string minecraftDir, DrxIndexMod mod)
     {
-        var relativePath = entry.RelativePath.Replace('/', Path.DirectorySeparatorChar);
-        var isModManifest =
-            IsPathInMods(relativePath)
-            && relativePath.EndsWith(".pw.toml", StringComparison.OrdinalIgnoreCase);
-
-        if (isModManifest)
-            return await CompareModAsync(indexUri, minecraftDir, entry, ct);
-
-        var isDirectModJar =
-            IsPathInMods(relativePath)
-            && relativePath.EndsWith(".jar", StringComparison.OrdinalIgnoreCase);
-
-        var expectedLocalPath = Path.Combine(minecraftDir, relativePath);
-        var actualExists = File.Exists(expectedLocalPath);
-        string? actualHash = null;
-        if (actualExists)
-        {
-            try
-            {
-                actualHash = ComputeHash(expectedLocalPath, entry.HashFormat);
-            }
-            catch (Exception ex)
-            {
-                _logger.Log($"WARNING: Could not hash {entry.RelativePath}: {ex.Message}");
-            }
-        }
-        var expectedHash = NormalizeHash(entry.Hash);
-        var state = GetState(actualExists, actualHash, expectedHash);
-
-        return new PackFileStatus
-        {
-            Name = isDirectModJar ? Path.GetFileName(entry.RelativePath) : entry.RelativePath,
-            RelativePath = entry.RelativePath,
-            ExpectedLocalPath = expectedLocalPath,
-            Category = isDirectModJar ? "Mods" : GetCategory(entry.RelativePath),
-            HashFormat = entry.HashFormat,
-            ExpectedHash = expectedHash,
-            ActualHash = actualHash,
-            State = state,
-            IsMod = isDirectModJar,
-        };
-    }
-
-
-
-
-
-    private async Task<PackFileStatus> CompareModAsync(
-        Uri indexUri,
-        string minecraftDir,
-        PackwizIndexFile entry,
-        CancellationToken ct
-    )
-    {
-        var modManifestUri = new Uri(indexUri, entry.RelativePath);
-        var mod = await _reader.ReadModManifestAsync(modManifestUri, ct);
-
-        var filename = string.IsNullOrWhiteSpace(mod.Filename)
-            ? Path.GetFileName(entry.RelativePath)
-                .Replace(".pw.toml", ".jar", StringComparison.OrdinalIgnoreCase)
-            : mod.Filename;
+        var filename = mod.FileName;
         var expectedLocalPath = Path.Combine(minecraftDir, "mods", filename);
         var actualExists = File.Exists(expectedLocalPath);
-        var hashFormat = FirstNonEmpty(mod.DownloadHashFormat, entry.HashFormat);
-        var expectedHash = NormalizeHash(mod.DownloadHash);
+        var expectedHash = NormalizeHash(mod.Hash);
         string? actualHash = null;
         if (actualExists)
         {
             try
             {
-                actualHash = ComputeHash(expectedLocalPath, hashFormat);
+                actualHash = ComputeHash(expectedLocalPath, mod.HashFormat);
             }
             catch (Exception ex)
             {
@@ -206,10 +131,10 @@ public sealed class CompareService
         return new PackFileStatus
         {
             Name = FirstNonEmpty(mod.Name, Path.GetFileNameWithoutExtension(filename), filename),
-            RelativePath = entry.RelativePath,
+            RelativePath = FirstNonEmpty(mod.ManifestPath, $"mods/{filename}"),
             ExpectedLocalPath = expectedLocalPath,
             Category = "Mods",
-            HashFormat = hashFormat,
+            HashFormat = mod.HashFormat,
             ExpectedHash = expectedHash,
             ActualHash = actualHash,
             State = state,
@@ -266,30 +191,6 @@ public sealed class CompareService
         return string.IsNullOrWhiteSpace(value)
             ? string.Empty
             : value.Replace(" ", string.Empty).Trim().ToLowerInvariant();
-    }
-
-    private static string GetCategory(string relativePath)
-    {
-        var directory = Path.GetDirectoryName(relativePath);
-        return string.IsNullOrWhiteSpace(directory) ? "Root" : directory.Replace('\\', '/');
-    }
-
-    private static bool IsModEntry(PackwizIndexFile entry)
-    {
-        var relativePath = entry.RelativePath.Replace('/', Path.DirectorySeparatorChar);
-        return IsPathInMods(relativePath)
-            && (
-                relativePath.EndsWith(".pw.toml", StringComparison.OrdinalIgnoreCase)
-                || relativePath.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
-            );
-    }
-
-    private static bool IsPathInMods(string relativePath)
-    {
-        return relativePath.StartsWith(
-            Path.Combine("mods", string.Empty),
-            StringComparison.OrdinalIgnoreCase
-        );
     }
 
     private static string FirstNonEmpty(params string[] values)

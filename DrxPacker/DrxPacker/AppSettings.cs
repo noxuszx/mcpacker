@@ -10,7 +10,8 @@ namespace DrxPacker;
 public sealed class AppSettings
 {
     private const string OldPagesPackUrl = "https://noxuszx.github.io/drx-mods-client/minecraft/pack.toml";
-    public const string DefaultPackUrl = "https://raw.githubusercontent.com/noxuszx/drx-mods-client/main/minecraft/pack.toml";
+    private const string OldRawPackUrl = "https://raw.githubusercontent.com/noxuszx/drx-mods-client/main/minecraft/pack.toml";
+    public const string DefaultPackUrl = "https://drx-mods-client.blankxv.workers.dev/minecraft/pack.toml";
 
     private static readonly string SettingsPath =
         Path.Combine(AppContext.BaseDirectory, "settings.json");
@@ -54,6 +55,7 @@ public sealed class AppSettings
         if (
             string.IsNullOrWhiteSpace(PackUrl)
             || string.Equals(PackUrl, OldPagesPackUrl, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(PackUrl, OldRawPackUrl, StringComparison.OrdinalIgnoreCase)
         )
         {
             PackUrl = DefaultPackUrl;

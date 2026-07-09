@@ -10,6 +10,7 @@ public partial class MainWindow : Window
 {
     private readonly AppSettings _settings;
     private readonly Logger _logger;
+    private readonly DiagnosticsState _diagnostics = new();
     private readonly UpdaterService _updater;
     private readonly CompareService _compare;
     private readonly SourceSummaryService _sourceSummary;
@@ -23,7 +24,7 @@ public partial class MainWindow : Window
 
         _settings = AppSettings.Load();
         _logger = new Logger(LogTextBox);
-        _updater = new UpdaterService(_settings, _logger);
+        _updater = new UpdaterService(_settings, _logger, _diagnostics);
         _compare = new CompareService(_settings, _logger);
         _sourceSummary = new SourceSummaryService(_settings, _logger);
 
@@ -49,6 +50,7 @@ public partial class MainWindow : Window
         _logger.Log($"source URL: {_settings.PackUrl}");
 
         var source = await _sourceSummary.FetchAsync();
+        RecordSourceDiagnostics(source);
         SetSourceSummary(source);
 
         _logger.Log(source.IsOnline ? "source check success" : "source check failure");
@@ -268,6 +270,7 @@ public partial class MainWindow : Window
                 _logger.Log($"Scan progress: {message}");
             });
             var result = await Task.Run(() => _compare.CompareAsync(minecraftDir, progress));
+            RecordScanSuccess(result);
             SetCompareDashboard(result);
 
             if (result.MissingModCount > 0 || result.OutdatedModCount > 0)
@@ -284,6 +287,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _logger.Log($"ERROR compare failed: {ex.Message}");
+            RecordScanFailure(ex);
             SetCompareDashboard(new CompareResult());
             SetAppState(AppState.Error);
             SetStatus("Compare failed. Send debug report to server owner.");
@@ -308,6 +312,7 @@ public partial class MainWindow : Window
             _logger.Log($"source URL: {_settings.PackUrl}");
 
             var source = await _sourceSummary.FetchAsync();
+            RecordSourceDiagnostics(source);
             SetSourceSummary(source);
 
             _logger.Log(source.IsOnline ? "source check success" : "source check failure");
@@ -435,6 +440,53 @@ public partial class MainWindow : Window
         LastCheckedText.Text = summary.LastChecked == DateTimeOffset.MinValue
             ? "Last checked: Not checked"
             : $"Last checked: {summary.LastChecked:t}";
+    }
+
+    private void RecordSourceDiagnostics(SourceSummary summary)
+    {
+        _diagnostics.LastSourceCheckAt = summary.LastChecked;
+        _diagnostics.LastSourceOnline = summary.IsOnline;
+        _diagnostics.LastSourceUrl = summary.SourceUrl;
+        _diagnostics.LastSourceStatusCode = summary.StatusCode;
+        _diagnostics.LastSourceError = summary.ErrorMessage ?? string.Empty;
+        _diagnostics.LastSourceModCount = summary.IsOnline ? summary.RequiredMods : null;
+        _diagnostics.LastSourceOtherFileCount = summary.IsOnline ? summary.OtherPackFiles : null;
+        _diagnostics.LastSourcePackName = summary.PackName;
+        _diagnostics.LastSourceMinecraftVersion = summary.MinecraftVersion;
+        _diagnostics.LastSourceLoader = summary.LoaderDisplay;
+
+        if (summary.IsOnline)
+            _logger.Log($"source diagnostic: online; mods={summary.RequiredMods}; otherFiles={summary.OtherPackFiles}; url={summary.SourceUrl}");
+        else
+            _logger.Log($"source diagnostic: offline; http={summary.StatusCode?.ToString() ?? "(none)"}; error={summary.ErrorMessage ?? "(none)"}; url={summary.SourceUrl}");
+    }
+
+    private void RecordScanSuccess(CompareResult result)
+    {
+        _diagnostics.LastScanAt = DateTimeOffset.Now;
+        _diagnostics.LastScanSucceeded = true;
+        _diagnostics.LastScanError = string.Empty;
+        _diagnostics.LastScanHttpStatusCode = null;
+        _diagnostics.LastRequiredMods = result.RequiredModCount;
+        _diagnostics.LastInstalledMods = result.InstalledModCount;
+        _diagnostics.LastMissingMods = result.MissingModCount;
+        _diagnostics.LastOutdatedMods = result.OutdatedModCount;
+        _diagnostics.LastExtraMods = result.ExtraCount;
+    }
+
+    private void RecordScanFailure(Exception ex)
+    {
+        _diagnostics.LastScanAt = DateTimeOffset.Now;
+        _diagnostics.LastScanSucceeded = false;
+        _diagnostics.LastScanError = ex.Message;
+        _diagnostics.LastScanHttpStatusCode = ex is System.Net.Http.HttpRequestException { StatusCode: not null } httpEx
+            ? (int)httpEx.StatusCode.Value
+            : null;
+        _diagnostics.LastRequiredMods = null;
+        _diagnostics.LastInstalledMods = null;
+        _diagnostics.LastMissingMods = null;
+        _diagnostics.LastOutdatedMods = null;
+        _diagnostics.LastExtraMods = null;
     }
 
     private SetupValidationResult ValidateLocalSetup()

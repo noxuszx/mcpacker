@@ -10,6 +10,7 @@ public sealed class UpdaterService
 {
     private readonly AppSettings _settings;
     private readonly Logger _logger;
+    private readonly DiagnosticsState _diagnostics;
 
     /// <summary>Tracks the last command line executed (for debug report).</summary>
     public string LastCommand { get; private set; } = string.Empty;
@@ -17,10 +18,11 @@ public sealed class UpdaterService
     /// <summary>Tracks the last process exit code (for debug report).</summary>
     public int? LastExitCode { get; private set; }
 
-    public UpdaterService(AppSettings settings, Logger logger)
+    public UpdaterService(AppSettings settings, Logger logger, DiagnosticsState diagnostics)
     {
         _settings = settings;
         _logger = logger;
+        _diagnostics = diagnostics;
     }
 
     // ------------------------------------------------------------------
@@ -146,6 +148,8 @@ public sealed class UpdaterService
             await proc.WaitForExitAsync(ct);
 
             LastExitCode = proc.ExitCode;
+            _diagnostics.LastUpdateAt = DateTimeOffset.Now;
+            _diagnostics.LastUpdateSucceeded = proc.ExitCode == 0;
             _logger.Log($"Process exited with code {proc.ExitCode}.");
 
             return proc.ExitCode == 0;
@@ -153,6 +157,8 @@ public sealed class UpdaterService
         catch (OperationCanceledException)
         {
             _logger.Log("Update was cancelled.");
+            _diagnostics.LastUpdateAt = DateTimeOffset.Now;
+            _diagnostics.LastUpdateSucceeded = false;
             return false;
         }
         catch (Exception ex)
@@ -160,6 +166,8 @@ public sealed class UpdaterService
             _logger.Log($"ERROR: {ex.Message}");
             _logger.Log("Is Java installed and on your PATH?");
             LastExitCode = -1;
+            _diagnostics.LastUpdateAt = DateTimeOffset.Now;
+            _diagnostics.LastUpdateSucceeded = false;
             return false;
         }
     }
@@ -222,8 +230,35 @@ public sealed class UpdaterService
             "",
             "--- Settings ---",
             $"Minecraft Dir:    {_settings.MinecraftDir}",
+            $"Minecraft Exists: {Directory.Exists(_settings.MinecraftDir)}",
+            $"Minecraft Looks:  {LooksLikeMinecraftDir(_settings.MinecraftDir)}",
             $"Launcher Path:    {_settings.LauncherPath}",
+            $"Launcher Exists:  {File.Exists(_settings.LauncherPath)}",
             $"Pack URL:         {_settings.PackUrl}",
+            "",
+            "--- Source ---",
+            $"Problem Area:     {GetProblemArea()}",
+            $"Last Checked:     {FormatTime(_diagnostics.LastSourceCheckAt)}",
+            $"Source URL:       {BlankOrValue(_diagnostics.LastSourceUrl)}",
+            $"Online:           {FormatBool(_diagnostics.LastSourceOnline)}",
+            $"HTTP Status:      {_diagnostics.LastSourceStatusCode?.ToString() ?? "(none)"}",
+            $"Pack:             {BlankOrValue(_diagnostics.LastSourcePackName)}",
+            $"Minecraft:        {BlankOrValue(_diagnostics.LastSourceMinecraftVersion)}",
+            $"Loader:           {BlankOrValue(_diagnostics.LastSourceLoader)}",
+            $"Required Mods:    {_diagnostics.LastSourceModCount?.ToString() ?? "(unknown)"}",
+            $"Other Files:      {_diagnostics.LastSourceOtherFileCount?.ToString() ?? "(unknown)"}",
+            $"Source Error:     {BlankOrValue(_diagnostics.LastSourceError)}",
+            "",
+            "--- Last Scan ---",
+            $"Scan Time:        {FormatTime(_diagnostics.LastScanAt)}",
+            $"Scan Succeeded:   {FormatBool(_diagnostics.LastScanSucceeded)}",
+            $"Scan HTTP Status: {_diagnostics.LastScanHttpStatusCode?.ToString() ?? "(none)"}",
+            $"Required Mods:    {_diagnostics.LastRequiredMods?.ToString() ?? "(unknown)"}",
+            $"Installed Mods:   {_diagnostics.LastInstalledMods?.ToString() ?? "(unknown)"}",
+            $"Missing Mods:     {_diagnostics.LastMissingMods?.ToString() ?? "(unknown)"}",
+            $"Outdated Mods:    {_diagnostics.LastOutdatedMods?.ToString() ?? "(unknown)"}",
+            $"Extra Mods:       {_diagnostics.LastExtraMods?.ToString() ?? "(unknown)"}",
+            $"Scan Error:       {BlankOrValue(_diagnostics.LastScanError)}",
             "",
             "--- Java ---",
             $"Java Check:       {javaVersion}",
@@ -231,12 +266,49 @@ public sealed class UpdaterService
             "--- Last Run ---",
             $"Command:          {LastCommand}",
             $"Exit Code:        {LastExitCode?.ToString() ?? "(none)"}",
+            $"Update Time:      {FormatTime(_diagnostics.LastUpdateAt)}",
+            $"Update Succeeded: {FormatBool(_diagnostics.LastUpdateSucceeded)}",
             "",
             "--- Full Log ---",
             _logger.GetFullLog(),
             "",
             "=== End of Report ==="
         );
+    }
+
+    private static string FormatTime(DateTimeOffset? value)
+    {
+        return value?.ToString("yyyy-MM-dd HH:mm:ss zzz") ?? "(none)";
+    }
+
+    private static string FormatBool(bool? value)
+    {
+        return value?.ToString() ?? "(unknown)";
+    }
+
+    private static string BlankOrValue(string value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? "(none)" : value;
+    }
+
+    private string GetProblemArea()
+    {
+        if (_diagnostics.LastSourceOnline == false)
+            return "Source";
+
+        if (_diagnostics.LastScanSucceeded == false && _diagnostics.LastScanHttpStatusCode is not null)
+            return "Source";
+
+        if (_diagnostics.LastScanSucceeded == false)
+            return "Local scan";
+
+        if (_diagnostics.LastMissingMods > 0 || _diagnostics.LastOutdatedMods > 0)
+            return "Local instance";
+
+        if (_diagnostics.LastUpdateSucceeded == false)
+            return "Local Java/update";
+
+        return "None detected";
     }
 
     // ------------------------------------------------------------------

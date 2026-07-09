@@ -11,6 +11,8 @@ public sealed class SourceSummary
     public int OtherPackFiles { get; init; }
     public DateTimeOffset LastChecked { get; init; }
     public string? ErrorMessage { get; init; }
+    public string SourceUrl { get; init; } = string.Empty;
+    public int? StatusCode { get; init; }
 
     public string LoaderDisplay =>
         string.IsNullOrWhiteSpace(LoaderName) && string.IsNullOrWhiteSpace(LoaderVersion)
