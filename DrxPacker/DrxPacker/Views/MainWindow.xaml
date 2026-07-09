@@ -217,13 +217,7 @@
                                 </StackPanel>
                             </UniformGrid>
 
-                            <TextBlock Grid.Row="7"
-                                       Text="Missing mods need to be downloaded. Outdated mods are installed, but not the server version. Extra mods are left alone."
-                                       TextWrapping="Wrap"
-                                       Foreground="#AFAFAF"
-                                       Margin="0,0,0,14" />
-
-                            <StackPanel Grid.Row="8" Margin="0,0,0,14">
+                            <StackPanel Grid.Row="7" Margin="0,0,0,14">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                     <Button x:Name="CompareModsButton"
                                             Content="Scan Mods"
@@ -240,7 +234,6 @@
                                             Click="CheckSource_Click"
                                             Margin="0,0,10,0" />
                                     <Button x:Name="UpdateOnlyButton" Content="Update Mods" Width="120" Height="34" Click="UpdateOnly_Click" Style="{StaticResource AccentButtonStyle}" Margin="0,0,10,0" />
-                                    <Button x:Name="UpdateAndPlayButton" Content="Update and Play" Width="120" Height="34" Click="UpdateAndPlay_Click" Style="{StaticResource AccentButtonStyle}" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="ⓘ"
@@ -303,6 +296,22 @@
                                                    Foreground="#AFAFAF"
                                                    TextWrapping="Wrap"
                                                    Margin="0,0,0,8" />
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="⚠"
+                                                       Foreground="#E5C07B"
+                                                       FontSize="13"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,6,0" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="Caution: Extra mods may prevent server connection. Client-only mods may still work, but server-required mods can stop you from joining."
+                                                       Foreground="#E5C07B"
+                                                       TextWrapping="Wrap" />
+                                        </Grid>
                                         <TextBlock x:Name="ExtraModsEmptyText"
                                                    Text="Nothing to show."
                                                    Foreground="#AFAFAF"
@@ -340,21 +349,6 @@
                                     </StackPanel>
                                 </Border>
 
-                                <Border Style="{StaticResource IssueSectionStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="Other Pack Files"
-                                                   FontSize="14"
-                                                   FontWeight="SemiBold"
-                                                   Margin="0,0,0,2" />
-                                        <TextBlock Text="Configs, scripts, resource metadata, and datapack files. These matter for the pack, but mods are the main join requirement."
-                                                   Foreground="#AFAFAF"
-                                                   TextWrapping="Wrap"
-                                                   Margin="0,0,0,8" />
-                                        <TextBlock x:Name="OtherFilesSummaryText"
-                                                   Text="Not checked yet."
-                                                   TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Border>
                             </StackPanel>
                         </Grid>
                     </ScrollViewer>

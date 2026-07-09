@@ -410,7 +410,6 @@ public sealed partial class MainWindow : Window
         CheckSourceButton.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_settings.PackUrl);
         CompareModsButton.IsEnabled = !busy && validation.IsValid;
         UpdateOnlyButton.IsEnabled = !busy && validation.IsValid;
-        UpdateAndPlayButton.IsEnabled = !busy && validation.IsValid && validation.CanUpdateAndPlay;
         DisableSelectedExtraModsButton.IsEnabled = !busy && _extraModSelections.Any(mod => mod.IsSelected);
         MinecraftBrowseButton.IsEnabled = !busy;
         LauncherBrowseButton.IsEnabled = !busy;
@@ -436,9 +435,6 @@ public sealed partial class MainWindow : Window
         MinecraftVersionText.Text = $"Minecraft: {StringHelper.FirstOrFallback(summary.MinecraftVersion, "Not checked")}";
         LoaderVersionText.Text = $"Loader: {StringHelper.FirstOrFallback(summary.LoaderDisplay, "Not checked")}";
         RequiredCountText.Text = summary.RequiredMods.ToString();
-        OtherFilesSummaryText.Text = summary.IsOnline
-            ? $"{summary.OtherPackFiles} other pack files are tracked. Scan Mods to check this instance."
-            : "Pack file summary is unavailable while the source is offline.";
         LastCheckedText.Text = summary.LastChecked == DateTimeOffset.MinValue
             ? "Last checked: Not checked"
             : $"Last checked: {summary.LastChecked:t}";
@@ -517,7 +513,6 @@ public sealed partial class MainWindow : Window
         RequirementWarningText.Text = BuildRequirementWarning(result);
         CompareModsButton.IsEnabled = !_isBusy && result.IsValid;
         UpdateOnlyButton.IsEnabled = !_isBusy && result.IsValid;
-        UpdateAndPlayButton.IsEnabled = !_isBusy && result.IsValid && result.CanUpdateAndPlay;
     }
 
     private void RefreshLocalSetupState()
@@ -577,7 +572,6 @@ public sealed partial class MainWindow : Window
         PopulateIssueItems(MissingItemsListBox, result.MissingMods.Select(item => item.Name), System.Windows.Media.Brushes.IndianRed);
         PopulateIssueItems(OutdatedItemsListBox, result.OutdatedMods.Select(item => item.Name), System.Windows.Media.Brushes.Goldenrod);
         PopulateExtraModItems(result.ExtraMods);
-        OtherFilesSummaryText.Text = BuildOtherFilesSummary(result);
     }
 
     private void ResetScanDisplayAfterUpdate()
@@ -590,7 +584,6 @@ public sealed partial class MainWindow : Window
         PopulateIssueItems(MissingItemsListBox, [], System.Windows.Media.Brushes.IndianRed);
         PopulateIssueItems(OutdatedItemsListBox, [], System.Windows.Media.Brushes.Goldenrod);
         PopulateExtraModItems([]);
-        OtherFilesSummaryText.Text = "Update finished. Scan Mods again to verify this instance.";
     }
 
     private void PopulateExtraModItems(IEnumerable<string> extraMods)
@@ -696,11 +689,6 @@ public sealed partial class MainWindow : Window
         while (File.Exists(destinationPath));
 
         return destinationPath;
-    }
-
-    private static string BuildOtherFilesSummary(CompareResult result)
-    {
-        return "Config, script, datapack, and resource metadata checks are skipped for faster scans. Packwiz will still update them when you run Update.";
     }
 
     private static void PopulateIssueItems(ItemsControl listBox, IEnumerable<string> items, System.Windows.Media.Brush brush)
