@@ -1,39 +1,44 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
+using DrxPacker.Helpers;
+using DrxPacker.Models;
+using DrxPacker.Readers;
+using DrxPacker.Services;
 using Forms = System.Windows.Forms;
 
-namespace DrxPacker;
+namespace DrxPacker.Views;
 
-public partial class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
     private readonly AppSettings _settings;
-    private readonly Logger _logger;
+    private readonly ILogger _logger;
     private readonly DiagnosticsState _diagnostics = new();
-    private readonly UpdaterService _updater;
-    private readonly CompareService _compare;
-    private readonly SourceSummaryService _sourceSummary;
+    private readonly IUpdaterService _updater;
+    private readonly ICompareService _compare;
+    private readonly ISourceSummaryService _sourceSummary;
     private readonly List<ExtraModSelection> _extraModSelections = [];
     private bool _isBusy;
 
     public MainWindow()
     {
         InitializeComponent();
-        AppState = AppState.SourceChecking;
+        AppState = Models.AppState.SourceChecking;
 
         _settings = AppSettings.Load();
+        var reader = new DrxIndexReader();
         _logger = new Logger(LogTextBox);
         _updater = new UpdaterService(_settings, _logger, _diagnostics);
-        _compare = new CompareService(_settings, _logger);
-        _sourceSummary = new SourceSummaryService(_settings, _logger);
+        _compare = new CompareService(_settings, _logger, reader);
+        _sourceSummary = new SourceSummaryService(_settings, _logger, reader);
 
         RefreshSettingsFields();
 
         SetCompareDashboard(new CompareResult());
         Loaded += MainWindow_Loaded;
 
-        _logger.Log("DRX Packer v0.1.0 ready.");
+        _logger.Log("DRX Packer ready.");
     }
 
     private AppState AppState { get; set; }
@@ -41,7 +46,7 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _logger.Log("startup source check started");
-        SetAppState(AppState.SourceChecking);
+        SetAppState(Models.AppState.SourceChecking);
         SetStatus("Checking pack source...");
 
         var validation = ValidateLocalSetup();
@@ -58,17 +63,17 @@ public partial class MainWindow : Window
 
         if (!validation.IsValid)
         {
-            SetAppState(AppState.SetupRequired);
+            SetAppState(Models.AppState.SetupRequired);
             SetStatus("Setup required");
         }
         else if (source.IsOnline)
         {
-            SetAppState(AppState.InstanceNotScanned);
+            SetAppState(Models.AppState.InstanceNotScanned);
             SetStatus("Scan needed");
         }
         else
         {
-            SetAppState(AppState.SourceOffline);
+            SetAppState(Models.AppState.SourceOffline);
             SetStatus("Source offline");
         }
 
@@ -120,7 +125,7 @@ public partial class MainWindow : Window
         }
 
         RequirementWarningText.Text = "! Minecraft instance was not found in the selected folder. Pick the folder named minecraft or .minecraft.";
-        SetAppState(AppState.SetupRequired);
+        SetAppState(Models.AppState.SetupRequired);
         SetStatus("Minecraft folder not detected");
         _logger.Log($"Selected folder was not a Minecraft instance: {dlg.SelectedPath}");
     }
@@ -225,7 +230,7 @@ public partial class MainWindow : Window
             if (success)
             {
                 ResetScanDisplayAfterUpdate();
-                SetAppState(AppState.InstanceNotScanned);
+                SetAppState(Models.AppState.InstanceNotScanned);
                 SetStatus("Update complete. Scan Mods to verify.");
 
                 if (launchAfter)
@@ -259,7 +264,7 @@ public partial class MainWindow : Window
         SetBusy(true);
         SetBusyPanel(true, "Checking source of truth and local files...");
         SetStatus("Checking files...");
-        SetAppState(AppState.ScanningInstance);
+        SetAppState(Models.AppState.ScanningInstance);
 
         try
         {
@@ -269,18 +274,18 @@ public partial class MainWindow : Window
                 SetBusyPanel(true, message);
                 _logger.Log($"Scan progress: {message}");
             });
-            var result = await Task.Run(() => _compare.CompareAsync(minecraftDir, progress));
+            var result = await _compare.CompareAsync(minecraftDir, progress);
             RecordScanSuccess(result);
             SetCompareDashboard(result);
 
             if (result.MissingModCount > 0 || result.OutdatedModCount > 0)
             {
-                SetAppState(AppState.UpdatesNeeded);
+                SetAppState(Models.AppState.UpdatesNeeded);
                 SetStatus("Updates needed before playing");
             }
             else
             {
-                SetAppState(AppState.ReadyToPlay);
+                SetAppState(Models.AppState.ReadyToPlay);
                 SetStatus("Playable");
             }
         }
@@ -289,7 +294,7 @@ public partial class MainWindow : Window
             _logger.Log($"ERROR compare failed: {ex.Message}");
             RecordScanFailure(ex);
             SetCompareDashboard(new CompareResult());
-            SetAppState(AppState.Error);
+            SetAppState(Models.AppState.Error);
             SetStatus("Compare failed. Send debug report to server owner.");
         }
         finally
@@ -303,7 +308,7 @@ public partial class MainWindow : Window
     {
         SetBusy(true);
         SetBusyPanel(true, "Checking pack source...");
-        SetAppState(AppState.SourceChecking);
+        SetAppState(Models.AppState.SourceChecking);
         SetStatus("Checking pack source...");
 
         try
@@ -323,24 +328,24 @@ public partial class MainWindow : Window
 
             if (!source.IsOnline)
             {
-                SetAppState(AppState.SourceOffline);
+                SetAppState(Models.AppState.SourceOffline);
                 SetStatus("Source offline");
             }
             else if (!validation.IsValid)
             {
-                SetAppState(AppState.SetupRequired);
+                SetAppState(Models.AppState.SetupRequired);
                 SetStatus("Source online. Setup required.");
             }
             else
             {
-                SetAppState(AppState.InstanceNotScanned);
+                SetAppState(Models.AppState.InstanceNotScanned);
                 SetStatus($"Source online. {source.RequiredMods} required mods.");
             }
         }
         catch (Exception ex)
         {
             _logger.Log($"ERROR source check failed: {ex.Message}");
-            SetAppState(AppState.Error);
+            SetAppState(Models.AppState.Error);
             SetStatus("Source check failed. Send debug report to server owner.");
         }
         finally
@@ -368,7 +373,6 @@ public partial class MainWindow : Window
             AppState.ScanningInstance => "Scanning instance...",
             AppState.ReadyToPlay => "Playable",
             AppState.UpdatesNeeded => "Updates needed before playing.",
-            AppState.PackFilesNeedUpdate => "Pack files need updating.",
             AppState.Error => "Error",
             _ => "Can I play?"
         };
@@ -380,7 +384,6 @@ public partial class MainWindow : Window
             AppState.ScanningInstance => "•",
             AppState.SetupRequired => "⚠",
             AppState.UpdatesNeeded => "⚠",
-            AppState.PackFilesNeedUpdate => "⚠",
             AppState.SourceOffline => "✕",
             AppState.Error => "✕",
             _ => "•"
@@ -393,7 +396,6 @@ public partial class MainWindow : Window
             AppState.ScanningInstance => System.Windows.Media.Brushes.LightSkyBlue,
             AppState.SetupRequired => System.Windows.Media.Brushes.IndianRed,
             AppState.UpdatesNeeded => System.Windows.Media.Brushes.IndianRed,
-            AppState.PackFilesNeedUpdate => System.Windows.Media.Brushes.Goldenrod,
             AppState.SourceOffline => System.Windows.Media.Brushes.IndianRed,
             AppState.Error => System.Windows.Media.Brushes.IndianRed,
             _ => System.Windows.Media.Brushes.Gray
@@ -417,11 +419,11 @@ public partial class MainWindow : Window
     private void SetSourceSummary(SourceSummary summary)
     {
         if (!summary.IsOnline)
-            SetAppState(AppState.SourceOffline);
-        else if (AppState != AppState.SetupRequired && AppState != AppState.ScanningInstance)
-            SetAppState(AppState.SourceOnline);
+            SetAppState(Models.AppState.SourceOffline);
+        else if (AppState != Models.AppState.SetupRequired && AppState != Models.AppState.ScanningInstance)
+            SetAppState(Models.AppState.SourceOnline);
 
-        var packName = FirstOrFallback(summary.PackName, "DRX Reforged");
+        var packName = StringHelper.FirstOrFallback(summary.PackName, "DRX Reforged");
         PackSourceLineText.Text = $"{packName} Source:";
         PackSourceIconText.Text = summary.IsOnline ? "●" : "✕";
         PackSourceStatusText.Text = summary.IsOnline ? "Online" : "Offline";
@@ -431,8 +433,8 @@ public partial class MainWindow : Window
         PackSourceStatusText.Foreground = summary.IsOnline
             ? System.Windows.Media.Brushes.LightGreen
             : System.Windows.Media.Brushes.IndianRed;
-        MinecraftVersionText.Text = $"Minecraft: {FirstOrFallback(summary.MinecraftVersion, "Not checked")}";
-        LoaderVersionText.Text = $"Loader: {FirstOrFallback(summary.LoaderDisplay, "Not checked")}";
+        MinecraftVersionText.Text = $"Minecraft: {StringHelper.FirstOrFallback(summary.MinecraftVersion, "Not checked")}";
+        LoaderVersionText.Text = $"Loader: {StringHelper.FirstOrFallback(summary.LoaderDisplay, "Not checked")}";
         RequiredCountText.Text = summary.RequiredMods.ToString();
         OtherFilesSummaryText.Text = summary.IsOnline
             ? $"{summary.OtherPackFiles} other pack files are tracked. Scan Mods to check this instance."
@@ -493,7 +495,7 @@ public partial class MainWindow : Window
     {
         var minecraftSet = !string.IsNullOrWhiteSpace(_settings.MinecraftDir);
         var minecraftExists = minecraftSet && Directory.Exists(_settings.MinecraftDir);
-        var minecraftLooksRight = minecraftExists && LooksLikeMinecraftDir(_settings.MinecraftDir);
+        var minecraftLooksRight = minecraftExists && FileSystemHelper.LooksLikeMinecraftDir(_settings.MinecraftDir);
 
         var launcherSet = !string.IsNullOrWhiteSpace(_settings.LauncherPath);
         var launcherExists = launcherSet && File.Exists(_settings.LauncherPath);
@@ -525,12 +527,12 @@ public partial class MainWindow : Window
 
         if (!validation.IsValid)
         {
-            SetAppState(AppState.SetupRequired);
+            SetAppState(Models.AppState.SetupRequired);
             SetStatus("Setup required");
         }
-        else if (AppState == AppState.SetupRequired || AppState == AppState.Error)
+        else if (AppState == Models.AppState.SetupRequired || AppState == Models.AppState.Error)
         {
-            SetAppState(AppState.InstanceNotScanned);
+            SetAppState(Models.AppState.InstanceNotScanned);
             SetStatus("Scan needed");
         }
     }
@@ -554,23 +556,6 @@ public partial class MainWindow : Window
             return "! Pack URL is missing.";
 
         return string.Empty;
-    }
-
-    private static bool LooksLikeMinecraftDir(string path)
-    {
-        var folderName = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-
-        return string.Equals(folderName, "minecraft", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(folderName, ".minecraft", StringComparison.OrdinalIgnoreCase)
-            || Directory.Exists(Path.Combine(path, "mods"))
-            || Directory.Exists(Path.Combine(path, "config"))
-            || Directory.Exists(Path.Combine(path, "versions"))
-            || File.Exists(Path.Combine(path, "launcher_profiles.json"));
-    }
-
-    private static string FirstOrFallback(string value, string fallback)
-    {
-        return string.IsNullOrWhiteSpace(value) ? fallback : value;
     }
 
     private void SetBusyPanel(bool visible, string? message = null)
@@ -718,14 +703,14 @@ public partial class MainWindow : Window
         return "Config, script, datapack, and resource metadata checks are skipped for faster scans. Packwiz will still update them when you run Update.";
     }
 
-    private static void PopulateIssueItems(System.Windows.Controls.ItemsControl listBox, IEnumerable<string> items, System.Windows.Media.Brush brush)
+    private static void PopulateIssueItems(ItemsControl listBox, IEnumerable<string> items, System.Windows.Media.Brush brush)
     {
         listBox.Items.Clear();
         var itemList = items.Where(item => !string.IsNullOrWhiteSpace(item)).ToList();
 
         if (itemList.Count == 0)
         {
-            listBox.Items.Add(new System.Windows.Controls.TextBlock
+            listBox.Items.Add(new TextBlock
             {
                 Text = "Nothing to show.",
                 Foreground = System.Windows.Media.Brushes.Gray,
@@ -736,7 +721,7 @@ public partial class MainWindow : Window
 
         foreach (var item in itemList)
         {
-            listBox.Items.Add(new System.Windows.Controls.TextBlock
+            listBox.Items.Add(new TextBlock
             {
                 Text = item,
                 TextWrapping = TextWrapping.Wrap,
@@ -755,23 +740,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            _logger.Log($"WARNING: Could not save settings — {ex.Message}");
+            _logger.Log($"WARNING: Could not save settings - {ex.Message}");
         }
     }
-
-    private sealed class SetupValidationResult
-    {
-        public string MinecraftFolderState { get; init; } = string.Empty;
-        public string LauncherState { get; init; } = string.Empty;
-        public string PackUrlState { get; init; } = string.Empty;
-        public bool IsValid { get; init; }
-        public bool CanUpdateAndPlay { get; init; }
-    }
-
-    public sealed class ExtraModSelection
-    {
-        public string FileName { get; init; } = string.Empty;
-        public bool IsSelected { get; set; }
-    }
-
 }

@@ -1,11 +1,4 @@
-namespace DrxPacker;
-
-public enum PackFileState
-{
-    Ok,
-    Missing,
-    Outdated,
-}
+namespace DrxPacker.Models;
 
 public sealed class PackFileStatus
 {

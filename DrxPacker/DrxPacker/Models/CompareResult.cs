@@ -1,4 +1,4 @@
-namespace DrxPacker;
+namespace DrxPacker.Models;
 
 public sealed class CompareResult
 {
@@ -19,19 +19,8 @@ public sealed class CompareResult
     public IEnumerable<PackFileStatus> MissingMods => Missing.Where(file => file.IsMod);
     public IEnumerable<PackFileStatus> OutdatedMods => Outdated.Where(file => file.IsMod);
 
-    public IEnumerable<PackFileStatus> RequiredOtherFiles => RequiredFiles.Where(file => !file.IsMod);
-    public IEnumerable<PackFileStatus> OkOtherFiles => Ok.Where(file => !file.IsMod);
-    public IEnumerable<PackFileStatus> MissingOtherFiles => Missing.Where(file => !file.IsMod);
-    public IEnumerable<PackFileStatus> OutdatedOtherFiles => Outdated.Where(file => !file.IsMod);
-
     public int RequiredModCount => RequiredMods.Count();
     public int InstalledModCount => OkMods.Count() + OutdatedMods.Count();
     public int MissingModCount => MissingMods.Count();
     public int OutdatedModCount => OutdatedMods.Count();
-
-    public int RequiredOtherFileCount => RequiredOtherFiles.Count();
-    public int InstalledOtherFileCount => OkOtherFiles.Count() + OutdatedOtherFiles.Count();
-    public int MissingOtherFileCount => MissingOtherFiles.Count();
-    public int OutdatedOtherFileCount => OutdatedOtherFiles.Count();
-    public int ChangedOtherFileCount => MissingOtherFileCount + OutdatedOtherFileCount;
 }

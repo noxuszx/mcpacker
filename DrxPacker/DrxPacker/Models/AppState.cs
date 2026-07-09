@@ -1,4 +1,4 @@
-namespace DrxPacker;
+namespace DrxPacker.Models;
 
 public enum AppState
 {
@@ -10,6 +10,5 @@ public enum AppState
     ScanningInstance,
     ReadyToPlay,
     UpdatesNeeded,
-    PackFilesNeedUpdate,
     Error
 }

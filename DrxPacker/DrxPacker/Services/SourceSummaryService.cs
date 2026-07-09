@@ -1,15 +1,20 @@
-namespace DrxPacker;
+using DrxPacker.Helpers;
+using DrxPacker.Models;
+using DrxPacker.Readers;
 
-public sealed class SourceSummaryService
+namespace DrxPacker.Services;
+
+public sealed class SourceSummaryService : ISourceSummaryService
 {
     private readonly AppSettings _settings;
-    private readonly Logger _logger;
-    private readonly DrxIndexReader _reader = new();
+    private readonly ILogger _logger;
+    private readonly IDrxIndexReader _reader;
 
-    public SourceSummaryService(AppSettings settings, Logger logger)
+    public SourceSummaryService(AppSettings settings, ILogger logger, IDrxIndexReader reader)
     {
         _settings = settings;
         _logger = logger;
+        _reader = reader;
     }
 
     public async Task<SourceSummary> FetchAsync(CancellationToken ct = default)
@@ -28,7 +33,7 @@ public sealed class SourceSummaryService
                 IsOnline = true,
                 SourceUrl = indexUri.ToString(),
                 StatusCode = 200,
-                PackName = FirstNonEmpty(index.Pack.Name, "Pack"),
+                PackName = StringHelper.FirstNonEmpty(index.Pack.Name, "Pack"),
                 MinecraftVersion = index.Pack.Minecraft,
                 LoaderName = index.Pack.Loader.Name,
                 LoaderVersion = index.Pack.Loader.Version,
@@ -60,17 +65,6 @@ public sealed class SourceSummaryService
                 ErrorMessage = ex.Message,
             };
         }
-    }
-
-    private static string FirstNonEmpty(params string[] values)
-    {
-        foreach (var value in values)
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-                return value;
-        }
-
-        return string.Empty;
     }
 
     private static string SafeSourceUrl(string packUrl)

@@ -2,9 +2,9 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace DrxPacker;
+namespace DrxPacker.Readers;
 
-internal sealed class DrxIndex
+public sealed class DrxIndex
 {
     public int SchemaVersion { get; init; }
     public DateTimeOffset? GeneratedAt { get; init; }
@@ -16,7 +16,7 @@ internal sealed class DrxIndex
     public int DisplayOtherFileCount => OtherFileCount ?? OtherFiles.Count;
 }
 
-internal sealed class DrxIndexPack
+public sealed class DrxIndexPack
 {
     public string Name { get; init; } = string.Empty;
     public string Version { get; init; } = string.Empty;
@@ -24,13 +24,13 @@ internal sealed class DrxIndexPack
     public DrxIndexLoader Loader { get; init; } = new();
 }
 
-internal sealed class DrxIndexLoader
+public sealed class DrxIndexLoader
 {
     public string Name { get; init; } = string.Empty;
     public string Version { get; init; } = string.Empty;
 }
 
-internal sealed class DrxIndexMod
+public sealed class DrxIndexMod
 {
     public string Name { get; init; } = string.Empty;
     public string FileName { get; init; } = string.Empty;
@@ -40,14 +40,14 @@ internal sealed class DrxIndexMod
     public string Hash { get; init; } = string.Empty;
 }
 
-internal sealed class DrxIndexOtherFile
+public sealed class DrxIndexOtherFile
 {
     public string Path { get; init; } = string.Empty;
     public string HashFormat { get; init; } = string.Empty;
     public string Hash { get; init; } = string.Empty;
 }
 
-internal sealed class DrxIndexReader
+public sealed class DrxIndexReader : IDrxIndexReader
 {
     private static readonly HttpClient Http = new();
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -139,7 +139,7 @@ internal sealed class DrxIndexReader
     }
 }
 
-internal sealed class DrxIndexHttpException : HttpRequestException
+public sealed class DrxIndexHttpException : HttpRequestException
 {
     public DrxIndexHttpException(System.Net.HttpStatusCode statusCode, string message)
         : base(message, null, statusCode)

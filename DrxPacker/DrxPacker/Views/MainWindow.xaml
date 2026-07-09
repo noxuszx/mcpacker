@@ -1,4 +1,4 @@
-<Window x:Class="DrxPacker.MainWindow"
+<Window x:Class="DrxPacker.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="DRX Packer"

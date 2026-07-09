@@ -1,4 +1,4 @@
-namespace DrxPacker;
+namespace DrxPacker.Models;
 
 public sealed class DiagnosticsState
 {

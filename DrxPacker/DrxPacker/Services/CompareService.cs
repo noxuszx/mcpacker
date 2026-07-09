@@ -1,18 +1,22 @@
 using System.IO;
 using System.Security.Cryptography;
+using DrxPacker.Helpers;
+using DrxPacker.Models;
+using DrxPacker.Readers;
 
-namespace DrxPacker;
+namespace DrxPacker.Services;
 
-public sealed class CompareService
+public sealed class CompareService : ICompareService
 {
     private readonly AppSettings _settings;
-    private readonly Logger _logger;
-    private readonly DrxIndexReader _reader = new();
+    private readonly ILogger _logger;
+    private readonly IDrxIndexReader _reader;
 
-    public CompareService(AppSettings settings, Logger logger)
+    public CompareService(AppSettings settings, ILogger logger, IDrxIndexReader reader)
     {
         _settings = settings;
         _logger = logger;
+        _reader = reader;
     }
 
     public async Task<CompareResult> CompareAsync(
@@ -130,8 +134,8 @@ public sealed class CompareService
 
         return new PackFileStatus
         {
-            Name = FirstNonEmpty(mod.Name, Path.GetFileNameWithoutExtension(filename), filename),
-            RelativePath = FirstNonEmpty(mod.ManifestPath, $"mods/{filename}"),
+            Name = StringHelper.FirstNonEmpty(mod.Name, Path.GetFileNameWithoutExtension(filename), filename),
+            RelativePath = StringHelper.FirstNonEmpty(mod.ManifestPath, $"mods/{filename}"),
             ExpectedLocalPath = expectedLocalPath,
             Category = "Mods",
             HashFormat = mod.HashFormat,
@@ -141,10 +145,6 @@ public sealed class CompareService
             IsMod = true,
         };
     }
-
-
-
-
 
     private static PackFileState GetState(bool exists, string? actualHash, string expectedHash)
     {
@@ -191,16 +191,5 @@ public sealed class CompareService
         return string.IsNullOrWhiteSpace(value)
             ? string.Empty
             : value.Replace(" ", string.Empty).Trim().ToLowerInvariant();
-    }
-
-    private static string FirstNonEmpty(params string[] values)
-    {
-        foreach (var value in values)
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-                return value;
-        }
-
-        return string.Empty;
     }
 }

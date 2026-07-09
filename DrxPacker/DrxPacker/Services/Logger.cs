@@ -1,10 +1,6 @@
-namespace DrxPacker;
+namespace DrxPacker.Services;
 
-/// <summary>
-/// Simple timestamped logger that writes to a TextBox control.
-/// Thread-safe — marshals writes onto the UI thread.
-/// </summary>
-public sealed class Logger
+public sealed class Logger : ILogger
 {
     private readonly System.Windows.Controls.TextBox _logBox;
     private readonly List<string> _lines = new();
@@ -15,9 +11,6 @@ public sealed class Logger
         _logBox = logBox;
     }
 
-    /// <summary>
-    /// Append a timestamped line to the log.
-    /// </summary>
     public void Log(string message)
     {
         var line = $"[{DateTime.Now:HH:mm:ss}] {message}";
@@ -31,9 +24,6 @@ public sealed class Logger
         else _logBox.Dispatcher.Invoke(() => AppendToBox(line));
     }
 
-    /// <summary>
-    /// Return the full log text for debug export.
-    /// </summary>
     public string GetFullLog()
     {
         lock (_lock)
@@ -42,9 +32,6 @@ public sealed class Logger
         }
     }
 
-    /// <summary>
-    /// Clear all log content.
-    /// </summary>
     public void Clear()
     {
         lock (_lock)

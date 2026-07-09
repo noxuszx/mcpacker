@@ -1,38 +1,27 @@
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
+using DrxPacker.Helpers;
+using DrxPacker.Models;
 
-namespace DrxPacker;
+namespace DrxPacker.Services;
 
-/// <summary>
-/// Runs the packwiz-installer-bootstrap.jar and optionally launches the game client.
-/// </summary>
-public sealed class UpdaterService
+public sealed class UpdaterService : IUpdaterService
 {
     private readonly AppSettings _settings;
-    private readonly Logger _logger;
+    private readonly ILogger _logger;
     private readonly DiagnosticsState _diagnostics;
 
-    /// <summary>Tracks the last command line executed (for debug report).</summary>
     public string LastCommand { get; private set; } = string.Empty;
-
-    /// <summary>Tracks the last process exit code (for debug report).</summary>
     public int? LastExitCode { get; private set; }
 
-    public UpdaterService(AppSettings settings, Logger logger, DiagnosticsState diagnostics)
+    public UpdaterService(AppSettings settings, ILogger logger, DiagnosticsState diagnostics)
     {
         _settings = settings;
         _logger = logger;
         _diagnostics = diagnostics;
     }
 
-    // ------------------------------------------------------------------
-    //  Folder detection
-    // ------------------------------------------------------------------
-
-    /// <summary>
-    /// Validate or auto-detect the minecraft directory from a user-selected folder.
-    /// Returns the resolved path, or null if nothing suitable was found.
-    /// </summary>
     public string? DetectMinecraftDir(string selectedPath)
     {
         if (!Directory.Exists(selectedPath))
@@ -41,20 +30,18 @@ public sealed class UpdaterService
             return null;
         }
 
-        // Direct match: folder is already a Minecraft directory.
-        if (LooksLikeMinecraftDir(selectedPath))
+        if (FileSystemHelper.LooksLikeMinecraftDir(selectedPath))
         {
             _logger.Log($"Selected folder looks like a Minecraft directory: {selectedPath}");
             return selectedPath;
         }
 
-        // Scan up to 2 levels deep for a subfolder named "minecraft" or ".minecraft"
         var candidates = new List<string>();
 
-        foreach (var sub in SafeEnumerateDirs(selectedPath, 2))
+        foreach (var sub in FileSystemHelper.SafeEnumerateDirs(selectedPath, 2))
         {
             var name = Path.GetFileName(sub).ToLowerInvariant();
-            if (name is "minecraft" or ".minecraft" && LooksLikeMinecraftDir(sub))
+            if (name is "minecraft" or ".minecraft" && FileSystemHelper.LooksLikeMinecraftDir(sub))
             {
                 candidates.Add(sub);
             }
@@ -70,7 +57,7 @@ public sealed class UpdaterService
         {
             _logger.Log("Multiple candidate Minecraft directories found:");
             foreach (var c in candidates)
-                _logger.Log($"  • {c}");
+                _logger.Log($"  * {c}");
             _logger.Log("Please select a more specific folder.");
             return null;
         }
@@ -79,13 +66,6 @@ public sealed class UpdaterService
         return null;
     }
 
-    // ------------------------------------------------------------------
-    //  Update
-    // ------------------------------------------------------------------
-
-    /// <summary>
-    /// Run the packwiz-installer-bootstrap updater. Returns true on success (exit code 0).
-    /// </summary>
     public async Task<bool> RunUpdateAsync(CancellationToken ct = default)
     {
         var jarPath = Path.Combine(
@@ -96,7 +76,7 @@ public sealed class UpdaterService
 
         if (!File.Exists(jarPath))
         {
-            _logger.Log($"ERROR: packwiz-installer-bootstrap.jar not found at: {jarPath}");
+            _logger.Log("ERROR: packwiz-installer-bootstrap.jar not found at: {jarPath}");
             _logger.Log("Place the jar in the tools/ folder next to the exe and try again.");
             return false;
         }
@@ -172,13 +152,6 @@ public sealed class UpdaterService
         }
     }
 
-    // ------------------------------------------------------------------
-    //  Launch
-    // ------------------------------------------------------------------
-
-    /// <summary>
-    /// Launch the configured game client / launcher executable.
-    /// </summary>
     public bool LaunchGame()
     {
         if (string.IsNullOrWhiteSpace(_settings.LauncherPath))
@@ -208,22 +181,16 @@ public sealed class UpdaterService
         }
     }
 
-    // ------------------------------------------------------------------
-    //  Debug report
-    // ------------------------------------------------------------------
-
-    /// <summary>
-    /// Generate a debug report string containing diagnostics.
-    /// </summary>
     public string BuildDebugReport()
     {
+        var appVersion = Assembly.GetEntryAssembly()?.GetName()?.Version?.ToString(3) ?? "0.1.0";
         var javaVersion = GetJavaVersion();
 
         return string.Join(
             Environment.NewLine,
-            "=== DRX Packer — Debug Report ===",
+            "=== DRX Packer - Debug Report ===",
             "",
-            $"App Version:      0.1.0",
+            $"App Version:      {appVersion}",
             $"Timestamp:        {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
             $"OS:               {Environment.OSVersion}",
             $".NET Runtime:     {Environment.Version}",
@@ -231,34 +198,34 @@ public sealed class UpdaterService
             "--- Settings ---",
             $"Minecraft Dir:    {_settings.MinecraftDir}",
             $"Minecraft Exists: {Directory.Exists(_settings.MinecraftDir)}",
-            $"Minecraft Looks:  {LooksLikeMinecraftDir(_settings.MinecraftDir)}",
+            $"Minecraft Looks:  {FileSystemHelper.LooksLikeMinecraftDir(_settings.MinecraftDir)}",
             $"Launcher Path:    {_settings.LauncherPath}",
             $"Launcher Exists:  {File.Exists(_settings.LauncherPath)}",
             $"Pack URL:         {_settings.PackUrl}",
             "",
             "--- Source ---",
             $"Problem Area:     {GetProblemArea()}",
-            $"Last Checked:     {FormatTime(_diagnostics.LastSourceCheckAt)}",
-            $"Source URL:       {BlankOrValue(_diagnostics.LastSourceUrl)}",
-            $"Online:           {FormatBool(_diagnostics.LastSourceOnline)}",
+            $"Last Checked:     {StringHelper.FormatTime(_diagnostics.LastSourceCheckAt)}",
+            $"Source URL:       {StringHelper.BlankOrValue(_diagnostics.LastSourceUrl)}",
+            $"Online:           {StringHelper.FormatBool(_diagnostics.LastSourceOnline)}",
             $"HTTP Status:      {_diagnostics.LastSourceStatusCode?.ToString() ?? "(none)"}",
-            $"Pack:             {BlankOrValue(_diagnostics.LastSourcePackName)}",
-            $"Minecraft:        {BlankOrValue(_diagnostics.LastSourceMinecraftVersion)}",
-            $"Loader:           {BlankOrValue(_diagnostics.LastSourceLoader)}",
+            $"Pack:             {StringHelper.BlankOrValue(_diagnostics.LastSourcePackName)}",
+            $"Minecraft:        {StringHelper.BlankOrValue(_diagnostics.LastSourceMinecraftVersion)}",
+            $"Loader:           {StringHelper.BlankOrValue(_diagnostics.LastSourceLoader)}",
             $"Required Mods:    {_diagnostics.LastSourceModCount?.ToString() ?? "(unknown)"}",
             $"Other Files:      {_diagnostics.LastSourceOtherFileCount?.ToString() ?? "(unknown)"}",
-            $"Source Error:     {BlankOrValue(_diagnostics.LastSourceError)}",
+            $"Source Error:     {StringHelper.BlankOrValue(_diagnostics.LastSourceError)}",
             "",
             "--- Last Scan ---",
-            $"Scan Time:        {FormatTime(_diagnostics.LastScanAt)}",
-            $"Scan Succeeded:   {FormatBool(_diagnostics.LastScanSucceeded)}",
+            $"Scan Time:        {StringHelper.FormatTime(_diagnostics.LastScanAt)}",
+            $"Scan Succeeded:   {StringHelper.FormatBool(_diagnostics.LastScanSucceeded)}",
             $"Scan HTTP Status: {_diagnostics.LastScanHttpStatusCode?.ToString() ?? "(none)"}",
             $"Required Mods:    {_diagnostics.LastRequiredMods?.ToString() ?? "(unknown)"}",
             $"Installed Mods:   {_diagnostics.LastInstalledMods?.ToString() ?? "(unknown)"}",
             $"Missing Mods:     {_diagnostics.LastMissingMods?.ToString() ?? "(unknown)"}",
             $"Outdated Mods:    {_diagnostics.LastOutdatedMods?.ToString() ?? "(unknown)"}",
             $"Extra Mods:       {_diagnostics.LastExtraMods?.ToString() ?? "(unknown)"}",
-            $"Scan Error:       {BlankOrValue(_diagnostics.LastScanError)}",
+            $"Scan Error:       {StringHelper.BlankOrValue(_diagnostics.LastScanError)}",
             "",
             "--- Java ---",
             $"Java Check:       {javaVersion}",
@@ -266,29 +233,14 @@ public sealed class UpdaterService
             "--- Last Run ---",
             $"Command:          {LastCommand}",
             $"Exit Code:        {LastExitCode?.ToString() ?? "(none)"}",
-            $"Update Time:      {FormatTime(_diagnostics.LastUpdateAt)}",
-            $"Update Succeeded: {FormatBool(_diagnostics.LastUpdateSucceeded)}",
+            $"Update Time:      {StringHelper.FormatTime(_diagnostics.LastUpdateAt)}",
+            $"Update Succeeded: {StringHelper.FormatBool(_diagnostics.LastUpdateSucceeded)}",
             "",
             "--- Full Log ---",
             _logger.GetFullLog(),
             "",
             "=== End of Report ==="
         );
-    }
-
-    private static string FormatTime(DateTimeOffset? value)
-    {
-        return value?.ToString("yyyy-MM-dd HH:mm:ss zzz") ?? "(none)";
-    }
-
-    private static string FormatBool(bool? value)
-    {
-        return value?.ToString() ?? "(unknown)";
-    }
-
-    private static string BlankOrValue(string value)
-    {
-        return string.IsNullOrWhiteSpace(value) ? "(none)" : value;
     }
 
     private string GetProblemArea()
@@ -311,49 +263,6 @@ public sealed class UpdaterService
         return "None detected";
     }
 
-    // ------------------------------------------------------------------
-    //  Helpers
-    // ------------------------------------------------------------------
-
-    private static bool LooksLikeMinecraftDir(string path)
-    {
-        var folderName = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-
-        return string.Equals(folderName, "minecraft", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(folderName, ".minecraft", StringComparison.OrdinalIgnoreCase)
-            || Directory.Exists(Path.Combine(path, "mods"))
-            || Directory.Exists(Path.Combine(path, "config"))
-            || Directory.Exists(Path.Combine(path, "versions"))
-            || File.Exists(Path.Combine(path, "launcher_profiles.json"));
-    }
-
-    /// <summary>
-    /// Safely enumerate directories up to <paramref name="maxDepth"/> levels deep,
-    /// swallowing access-denied errors.
-    /// </summary>
-    private static IEnumerable<string> SafeEnumerateDirs(string root, int maxDepth)
-    {
-        if (maxDepth <= 0)
-            yield break;
-
-        string[] dirs;
-        try
-        {
-            dirs = Directory.GetDirectories(root);
-        }
-        catch
-        {
-            yield break;
-        }
-
-        foreach (var d in dirs)
-        {
-            yield return d;
-            foreach (var sub in SafeEnumerateDirs(d, maxDepth - 1))
-                yield return sub;
-        }
-    }
-
     private static string GetJavaVersion()
     {
         try
@@ -372,7 +281,6 @@ public sealed class UpdaterService
             if (proc is null)
                 return "Could not start java process";
 
-            // java -version writes to stderr
             var stderr = proc.StandardError.ReadToEnd();
             proc.WaitForExit(5000);
 

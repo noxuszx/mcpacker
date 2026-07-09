@@ -2,11 +2,8 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace DrxPacker;
+namespace DrxPacker.Models;
 
-/// <summary>
-/// Persistent application settings, serialized to settings.json next to the exe.
-/// </summary>
 public sealed class AppSettings
 {
     private const string OldPagesPackUrl = "https://noxuszx.github.io/drx-mods-client/minecraft/pack.toml";
@@ -27,9 +24,6 @@ public sealed class AppSettings
     public string LauncherPath { get; set; } = string.Empty;
     public string PackUrl { get; set; } = DefaultPackUrl;
 
-    /// <summary>
-    /// Load settings from disk. Returns defaults if the file is missing or corrupt.
-    /// </summary>
     public static AppSettings Load()
     {
         try
@@ -44,7 +38,6 @@ public sealed class AppSettings
         }
         catch
         {
-            // Corrupt file — fall through to defaults.
         }
 
         return new AppSettings();
@@ -62,9 +55,6 @@ public sealed class AppSettings
         }
     }
 
-    /// <summary>
-    /// Persist current settings to disk.
-    /// </summary>
     public void Save()
     {
         try
@@ -74,7 +64,6 @@ public sealed class AppSettings
         }
         catch (Exception ex)
         {
-            // Caller should catch or the logger will pick this up.
             throw new InvalidOperationException($"Failed to save settings: {ex.Message}", ex);
         }
     }
