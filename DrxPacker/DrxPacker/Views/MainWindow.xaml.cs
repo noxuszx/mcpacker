@@ -179,9 +179,9 @@ public sealed partial class MainWindow : Window
         await RunSourceCheckAsync();
     }
 
-    private void DisableSelectedExtraMods_Click(object sender, RoutedEventArgs e)
+    private void DisableSelectedUnknownMods_Click(object sender, RoutedEventArgs e)
     {
-        DisableSelectedExtraMods();
+        DisableSelectedUnknownMods();
     }
 
     private void ExportDebug_Click(object sender, RoutedEventArgs e)
@@ -410,7 +410,7 @@ public sealed partial class MainWindow : Window
         CheckSourceButton.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_settings.PackUrl);
         CompareModsButton.IsEnabled = !busy && validation.IsValid;
         UpdateOnlyButton.IsEnabled = !busy && validation.IsValid;
-        DisableSelectedExtraModsButton.IsEnabled = !busy && _extraModSelections.Any(mod => mod.IsSelected);
+        DisableSelectedUnknownModsButton.IsEnabled = !busy && _extraModSelections.Any(mod => mod.IsSelected);
         MinecraftBrowseButton.IsEnabled = !busy;
         LauncherBrowseButton.IsEnabled = !busy;
     }
@@ -566,56 +566,52 @@ public sealed partial class MainWindow : Window
         RequiredCountText.Text = result.RequiredModCount.ToString();
         InstalledCountText.Text = result.InstalledModCount.ToString();
         MissingCountText.Text = result.MissingModCount.ToString();
-        OutdatedCountText.Text = result.OutdatedModCount.ToString();
-        ExtraCountText.Text = result.ExtraCount.ToString();
+        UnknownCountText.Text = (result.OutdatedModCount + result.ExtraCount).ToString();
 
         PopulateIssueItems(MissingItemsListBox, result.MissingMods.Select(item => item.Name), System.Windows.Media.Brushes.IndianRed);
-        PopulateIssueItems(OutdatedItemsListBox, result.OutdatedMods.Select(item => item.Name), System.Windows.Media.Brushes.Goldenrod);
-        PopulateExtraModItems(result.ExtraMods);
+        PopulateUnknownModItems(result.OutdatedMods.Select(item => item.Name).Concat(result.ExtraMods));
     }
 
     private void ResetScanDisplayAfterUpdate()
     {
         InstalledCountText.Text = "-";
         MissingCountText.Text = "-";
-        OutdatedCountText.Text = "-";
-        ExtraCountText.Text = "-";
+        UnknownCountText.Text = "-";
 
         PopulateIssueItems(MissingItemsListBox, [], System.Windows.Media.Brushes.IndianRed);
-        PopulateIssueItems(OutdatedItemsListBox, [], System.Windows.Media.Brushes.Goldenrod);
-        PopulateExtraModItems([]);
+        PopulateUnknownModItems([]);
     }
 
-    private void PopulateExtraModItems(IEnumerable<string> extraMods)
+    private void PopulateUnknownModItems(IEnumerable<string> unknownMods)
     {
-        ExtraItemsListBox.ItemsSource = null;
+        UnknownItemsListBox.ItemsSource = null;
         _extraModSelections.Clear();
         _extraModSelections.AddRange(
-            extraMods
+            unknownMods
                 .Where(fileName => !string.IsNullOrWhiteSpace(fileName))
                 .Select(fileName => new ExtraModSelection { FileName = fileName, IsSelected = true })
         );
 
         if (_extraModSelections.Count == 0)
         {
-            ExtraItemsListBox.Visibility = Visibility.Collapsed;
-            ExtraModsEmptyText.Visibility = Visibility.Visible;
-            DisableSelectedExtraModsButton.IsEnabled = false;
+            UnknownItemsListBox.Visibility = Visibility.Collapsed;
+            UnknownModsEmptyText.Visibility = Visibility.Visible;
+            DisableSelectedUnknownModsButton.IsEnabled = false;
             return;
         }
 
-        ExtraModsEmptyText.Visibility = Visibility.Collapsed;
-        ExtraItemsListBox.Visibility = Visibility.Visible;
-        ExtraItemsListBox.ItemsSource = _extraModSelections;
-        DisableSelectedExtraModsButton.IsEnabled = !_isBusy;
+        UnknownModsEmptyText.Visibility = Visibility.Collapsed;
+        UnknownItemsListBox.Visibility = Visibility.Visible;
+        UnknownItemsListBox.ItemsSource = _extraModSelections;
+        DisableSelectedUnknownModsButton.IsEnabled = !_isBusy;
     }
 
-    private void DisableSelectedExtraMods()
+    private void DisableSelectedUnknownMods()
     {
         var selected = _extraModSelections.Where(mod => mod.IsSelected).ToList();
         if (selected.Count == 0)
         {
-            SetStatus("No extra mods selected.");
+            SetStatus("No unknown mods selected.");
             return;
         }
 
@@ -629,7 +625,7 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             _logger.Log($"ERROR: Could not create disabledmods folder: {ex.Message}");
-            SetStatus("Could not disable extra mods - see log.");
+            SetStatus("Could not disable unknown mods - see log.");
             return;
         }
 
@@ -647,7 +643,7 @@ public sealed partial class MainWindow : Window
             {
                 var destinationPath = GetUniqueDestinationPath(disabledModsDir, mod.FileName);
                 File.Move(sourcePath, destinationPath);
-                _logger.Log($"Disabled extra mod: {mod.FileName}");
+                _logger.Log($"Disabled unknown mod: {mod.FileName}");
                 moved++;
             }
             catch (Exception ex)
@@ -658,17 +654,17 @@ public sealed partial class MainWindow : Window
 
         if (moved == 0)
         {
-            SetStatus("No extra mods were disabled - see log.");
+            SetStatus("No unknown mods were disabled - see log.");
             return;
         }
 
         foreach (var mod in selected)
             _extraModSelections.Remove(mod);
 
-        var remainingExtraMods = _extraModSelections.Select(mod => mod.FileName).ToList();
-        ExtraCountText.Text = remainingExtraMods.Count.ToString();
-        PopulateExtraModItems(remainingExtraMods);
-        SetStatus($"Disabled {moved} extra mod{(moved == 1 ? string.Empty : "s")}. Scan Mods to refresh.");
+        var remainingUnknownMods = _extraModSelections.Select(mod => mod.FileName).ToList();
+        UnknownCountText.Text = remainingUnknownMods.Count.ToString();
+        PopulateUnknownModItems(remainingUnknownMods);
+        SetStatus($"Disabled {moved} unknown mod{(moved == 1 ? string.Empty : "s")}. Scan Mods to refresh.");
     }
 
     private static string GetUniqueDestinationPath(string directory, string fileName)
