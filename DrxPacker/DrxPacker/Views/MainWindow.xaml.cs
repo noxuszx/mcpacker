@@ -256,9 +256,10 @@ public sealed partial class MainWindow : Window
 
             if (success)
             {
-                ResetScanDisplayAfterUpdate();
-                SetAppState(Models.AppState.InstanceNotScanned);
-                SetStatus("Update complete. Scan Mods to verify.");
+                _logger.Log("Update complete. Starting automatic mod scan.");
+                SetBusyPanel(true, "Update complete. Verifying installed mods...");
+                SetStatus("Update complete. Verifying...");
+                await RunCompareAsync(false);
 
                 if (launchAfter)
                 {
@@ -286,9 +287,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task RunCompareAsync()
+    private async Task RunCompareAsync(bool manageBusyState = true)
     {
-        SetBusy(true);
+        if (manageBusyState)
+            SetBusy(true);
+
         SetBusyPanel(true, "Checking source of truth and local files...");
         SetStatus("Checking files...");
         SetAppState(Models.AppState.ScanningInstance);
@@ -326,8 +329,11 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
-            SetBusyPanel(false);
-            SetBusy(false);
+            if (manageBusyState)
+            {
+                SetBusyPanel(false);
+                SetBusy(false);
+            }
         }
     }
 
@@ -600,16 +606,6 @@ public sealed partial class MainWindow : Window
 
         PopulateIssueItems(MissingItemsListBox, result.MissingMods.Select(item => item.Name), System.Windows.Media.Brushes.IndianRed);
         PopulateUnknownModItems(result.OutdatedMods.Select(item => item.Name).Concat(result.ExtraMods));
-    }
-
-    private void ResetScanDisplayAfterUpdate()
-    {
-        InstalledCountText.Text = "-";
-        MissingCountText.Text = "-";
-        UnknownCountText.Text = "-";
-
-        PopulateIssueItems(MissingItemsListBox, [], System.Windows.Media.Brushes.IndianRed);
-        PopulateUnknownModItems([]);
     }
 
     private void PopulateUnknownModItems(IEnumerable<string> unknownMods)
