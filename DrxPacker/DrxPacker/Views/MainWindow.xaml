@@ -118,6 +118,11 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="6,4" />
         </Style>
+        <Style x:Key="IconTextBlockStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe UI Symbol" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Center" />
+        </Style>
         <Style x:Key="BusyPanelStyle" TargetType="Border">
             <Setter Property="Background" Value="#252526" />
             <Setter Property="BorderBrush" Value="#3C3C3C" />
@@ -211,7 +216,7 @@
                                            Text="DRX Reforged Source:"
                                            FontSize="15"
                                            FontWeight="SemiBold" />
-                                <TextBlock x:Name="PackSourceIconText" Text="•" FontSize="15" FontWeight="SemiBold" Foreground="#AFAFAF" Margin="8,0,4,0" />
+                                <TextBlock x:Name="PackSourceIconText" Text="•" Style="{StaticResource IconTextBlockStyle}" FontSize="15" FontWeight="SemiBold" Foreground="#AFAFAF" Margin="8,0,4,0" />
                                 <TextBlock x:Name="PackSourceStatusText"
                                            Text="Not checked"
                                            FontSize="15"
@@ -294,33 +299,34 @@
                                             Click="CompareMods_Click"
                                             Style="{StaticResource ActionButtonStyle}"
                                             Margin="0,0,6,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="⌕" FontSize="17" Margin="0,0,7,0" />
-                                            <TextBlock Text="Scan Mods" />
-                                        </StackPanel>
+                                        <TextBlock VerticalAlignment="Center" Margin="0,-2,0,0">
+                                            <Run Text="⌕ " FontFamily="Segoe UI Symbol" FontSize="17" />
+                                            <Run Text="Scan Mods" />
+                                        </TextBlock>
                                     </Button>
                                     <Button x:Name="CheckSourceButton"
                                             Grid.Column="1"
                                             Click="CheckSource_Click"
                                             Style="{StaticResource ActionButtonStyle}"
                                             Margin="0,0,6,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="↻" FontSize="17" Margin="0,0,7,0" />
-                                            <TextBlock Text="Check Source" />
-                                        </StackPanel>
+                                        <TextBlock VerticalAlignment="Center" Margin="0,-2,0,0">
+                                            <Run Text="↻ " FontFamily="Segoe UI Symbol" FontSize="17" />
+                                            <Run Text="Check Source" />
+                                        </TextBlock>
                                     </Button>
                                     <Button x:Name="UpdateOnlyButton"
                                             Grid.Column="2"
                                             Click="UpdateOnly_Click"
                                             Style="{StaticResource PrimaryActionButtonStyle}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="↓" FontSize="17" Margin="0,0,7,0" />
-                                            <TextBlock Text="Update Mods" />
-                                        </StackPanel>
+                                        <TextBlock VerticalAlignment="Center" Margin="0,-2,0,0">
+                                            <Run Text="↓ " FontFamily="Segoe UI Symbol" FontSize="17" />
+                                            <Run Text="Update Mods" />
+                                        </TextBlock>
                                     </Button>
                                 </Grid>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="ⓘ"
+                                               Style="{StaticResource IconTextBlockStyle}"
                                                Foreground="#61AFEF"
                                                FontWeight="SemiBold"
                                                Margin="0,0,6,0" />
@@ -336,7 +342,7 @@
                                 <Border Style="{StaticResource IssueSectionStyle}">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-                                            <TextBlock Text="⚠" Foreground="#E06C75" FontSize="14" FontWeight="SemiBold" Margin="0,0,6,0" />
+                                            <TextBlock Text="⚠" Style="{StaticResource IconTextBlockStyle}" Foreground="#E06C75" FontSize="14" FontWeight="SemiBold" Margin="0,0,6,0" />
                                             <TextBlock Text="Missing Mods"
                                                        Foreground="#E06C75"
                                                        FontSize="14"
@@ -349,7 +355,7 @@
                                 <Border Style="{StaticResource IssueSectionStyle}">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-                                            <TextBlock Text="⚠" Foreground="#E5C07B" FontSize="14" FontWeight="SemiBold" Margin="0,0,6,0" />
+                                            <TextBlock Text="⚠" Style="{StaticResource IconTextBlockStyle}" Foreground="#E5C07B" FontSize="14" FontWeight="SemiBold" Margin="0,0,6,0" />
                                             <TextBlock Text="Unknown Mods"
                                                        Foreground="#E5C07B"
                                                        FontSize="14"
