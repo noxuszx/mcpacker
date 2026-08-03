@@ -42,71 +42,81 @@ public sealed class CompareService : ICompareService
         _logger.Log($"DRX index mod entries found: {index.Mods.Count}");
         _logger.Log($"DRX index other file count: {index.DisplayOtherFileCount}");
 
-        var requiredModFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        progress?.Report("Checking required mods...");
-        foreach (var mod in index.Mods)
-        {
-            if (result.RequiredFiles.Count > 0 && result.RequiredFiles.Count % 50 == 0)
-                progress?.Report($"Checking required mods {result.RequiredFiles.Count} of {index.Mods.Count}...");
-
-            var status = CompareMod(minecraftDir, mod);
-            result.RequiredFiles.Add(status);
-
-            switch (status.State)
+        await Task.Run(
+            () =>
             {
-                case PackFileState.Ok:
-                    result.Ok.Add(status);
-                    break;
-                case PackFileState.Missing:
-                    result.Missing.Add(status);
-                    break;
-                case PackFileState.Outdated:
-                    result.Outdated.Add(status);
-                    break;
-            }
+                var requiredModFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            if (status.IsMod)
-                requiredModFiles.Add(Path.GetFileName(status.ExpectedLocalPath));
-        }
+                progress?.Report("Checking required mods...");
+                for (var i = 0; i < index.Mods.Count; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
 
-        progress?.Report("Finding extra local mods...");
-        var localModsDir = Path.Combine(minecraftDir, "mods");
-        if (Directory.Exists(localModsDir))
-        {
-            foreach (
-                var jar in Directory.EnumerateFiles(
-                    localModsDir,
-                    "*.jar",
-                    SearchOption.TopDirectoryOnly
-                )
-            )
-            {
-                var fileName = Path.GetFileName(jar);
-                if (!requiredModFiles.Contains(fileName))
-                    result.ExtraMods.Add(fileName);
-            }
-        }
+                    if (i > 0 && i % 50 == 0)
+                        progress?.Report($"Checking required mods {i} of {index.Mods.Count}...");
 
-        progress?.Report("Finalizing scan results...");
-        var totalFiles = result.RequiredFiles.Count + result.ExtraMods.Count;
-        _logger.Log($"Parsed {result.RequiredModCount} required mods");
-        _logger.Log($"Source tracks {index.DisplayOtherFileCount} other pack files");
-        _logger.Log($"Compared {totalFiles} total files");
-        _logger.Log(
-            $"Missing: {result.Missing.Count}, Outdated: {result.Outdated.Count}, Extra: {result.ExtraMods.Count}"
+                    var status = CompareMod(minecraftDir, index.Mods[i]);
+                    result.RequiredFiles.Add(status);
+
+                    switch (status.State)
+                    {
+                        case PackFileState.Ok:
+                            result.Ok.Add(status);
+                            break;
+                        case PackFileState.Missing:
+                            result.Missing.Add(status);
+                            break;
+                        case PackFileState.Outdated:
+                            result.Outdated.Add(status);
+                            break;
+                    }
+
+                    if (status.IsMod)
+                        requiredModFiles.Add(Path.GetFileName(status.ExpectedLocalPath));
+                }
+
+                progress?.Report("Finding extra local mods...");
+                var localModsDir = Path.Combine(minecraftDir, "mods");
+                if (Directory.Exists(localModsDir))
+                {
+                    foreach (
+                        var jar in Directory.EnumerateFiles(
+                            localModsDir,
+                            "*.jar",
+                            SearchOption.TopDirectoryOnly
+                        )
+                    )
+                    {
+                        ct.ThrowIfCancellationRequested();
+
+                        var fileName = Path.GetFileName(jar);
+                        if (!requiredModFiles.Contains(fileName))
+                            result.ExtraMods.Add(fileName);
+                    }
+                }
+
+                progress?.Report("Finalizing scan results...");
+                var totalFiles = result.RequiredFiles.Count + result.ExtraMods.Count;
+                _logger.Log($"Parsed {result.RequiredModCount} required mods");
+                _logger.Log($"Source tracks {index.DisplayOtherFileCount} other pack files");
+                _logger.Log($"Compared {totalFiles} total files");
+                _logger.Log(
+                    $"Missing: {result.Missing.Count}, Outdated: {result.Outdated.Count}, Extra: {result.ExtraMods.Count}"
+                );
+
+                foreach (var item in result.Missing)
+                    _logger.Log($"Missing file: {item.RelativePath}");
+
+                foreach (var item in result.Outdated)
+                    _logger.Log(
+                        $"Outdated hash mismatch: {item.RelativePath} expected {item.ExpectedHash}, actual {item.ActualHash ?? "(missing)"}"
+                    );
+
+                foreach (var extra in result.ExtraMods)
+                    _logger.Log($"Extra local mod: {extra}");
+            },
+            ct
         );
-
-        foreach (var item in result.Missing)
-            _logger.Log($"Missing file: {item.RelativePath}");
-
-        foreach (var item in result.Outdated)
-            _logger.Log(
-                $"Outdated hash mismatch: {item.RelativePath} expected {item.ExpectedHash}, actual {item.ActualHash ?? "(missing)"}"
-            );
-
-        foreach (var extra in result.ExtraMods)
-            _logger.Log($"Extra local mod: {extra}");
 
         progress?.Report("Scan complete.");
         return result;

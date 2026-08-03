@@ -22,6 +22,7 @@ public sealed class AppSettings
 
     public string MinecraftDir { get; set; } = string.Empty;
     public string LauncherPath { get; set; } = string.Empty;
+    public string JavaPath { get; set; } = string.Empty;
     public string PackUrl { get; set; } = DefaultPackUrl;
 
     public static AppSettings Load()

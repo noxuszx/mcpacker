@@ -1,0 +1,140 @@
+DRX PACKER SYSTEM OVERVIEW
+===========================
+
+Purpose
+-------
+DRX Packer is a Windows .NET 8 WPF application for keeping a DRX Reforged
+Minecraft client instance synchronized with the hosted DRX modpack.
+
+The application can:
+- Check whether the hosted pack source is available.
+- Display the pack, Minecraft, loader, required-mod, and other-file summary.
+- Validate a selected Minecraft instance directory and launcher path.
+- Compare required local mods with the hashes in the DRX source index.
+- Identify missing, outdated, and extra local mods.
+- Move selected extra mods into disabledmods/.
+- Run the bundled Packwiz installer to update the instance.
+- Launch the configured Minecraft launcher.
+- Save logs and export a debug report for support.
+
+Pack source
+-----------
+The configured Packwiz source is:
+
+https://drx-mods-client.blankxv.workers.dev/minecraft/pack.toml
+
+The app derives the comparison index by replacing pack.toml with drx-index.json:
+
+https://drx-mods-client.blankxv.workers.dev/minecraft/drx-index.json
+
+The index is downloaded without using a stale cache. It contains pack metadata,
+Minecraft and loader versions, required mod entries, file names, paths, hash
+formats, hashes, and a count/list of other pack files.
+
+Startup flow
+------------
+1. AppSettings.Load() reads settings.json next to the application executable.
+2. Previously used old GitHub pack URLs are migrated to the current hosted URL.
+3. The app checks the configured source and loads the source summary.
+4. The selected local folder is checked to ensure it looks like a Minecraft
+   instance. If a parent folder was selected, the app can search nearby for a
+   minecraft or .minecraft directory.
+5. The Status tab shows whether setup is valid and whether a scan is needed.
+
+Settings
+--------
+The Settings tab stores:
+- Minecraft instance directory.
+- Minecraft launcher executable path.
+- Pack URL (read-only in the UI).
+
+Settings are saved to settings.json beside the executable. The Minecraft folder
+must contain the expected instance structure, and the launcher path is required
+for Update and Play. Update Only only needs a valid Minecraft folder.
+
+Scan Mods flow
+--------------
+1. The app downloads and validates drx-index.json.
+2. Every required mod entry is mapped to minecraft/mods/<file name>.
+3. If the local file does not exist, its state is Missing.
+4. If it exists, the app hashes it using the source hash format (SHA-512,
+   SHA-256, SHA-1, or MD5) and compares the normalized hash with the expected
+   hash.
+5. A matching hash is Ok; a different hash is Outdated.
+6. The app then lists top-level *.jar files in minecraft/mods/ that are not in
+   the required source list as Extra Mods.
+7. Results and counts are displayed in the Status tab, while detailed expected
+   and actual hashes are written to the Logs tab.
+
+The scan currently compares required mods only. Other pack files such as
+configs, datapacks, and resource files are summarized by count but are not yet
+individually compared in the main Status tab.
+
+Update flow
+-----------
+1. The app checks for tools/packwiz-installer-bootstrap.jar beside the app.
+2. It resolves Java in this order: Prism Launcher Java locations, JAVA_HOME,
+   java on PATH, and known Java installation locations.
+3. It starts Java with:
+
+   java -jar tools/packwiz-installer-bootstrap.jar <Pack URL>
+
+4. The process runs with the selected Minecraft directory as its working
+   directory. Standard output and error are copied into the application log.
+5. Exit code 0 means the update succeeded. A failed update records its exit
+   code and diagnostics.
+6. After a successful update, the scan display is cleared and the user is asked
+   to run Scan Mods again. Update and Play can launch the configured launcher
+   after the update succeeds.
+
+Extra-mod handling
+------------------
+Unknown local mods are not automatically deleted. The user selects them in the
+UI, and the app moves them from mods/ into disabledmods/. A new scan is needed
+to refresh the displayed results.
+
+UI and state
+------------
+The WPF MainWindow coordinates startup, settings, source checks, scans, updates,
+launcher execution, progress messages, and button enablement. The app exposes
+states such as setup required, source online, instance not scanned, scanning,
+updates needed, and ready to play.
+
+Diagnostics and logs
+--------------------
+The Logs tab receives operational messages, including source URLs, progress,
+missing files, extra mods, hash mismatches, Java resolution, installer output,
+and exceptions. The debug report includes app/runtime information, settings,
+source status, scan counts, Java information, the last installer command and
+exit code, and the full log.
+
+Important project files
+-----------------------
+- Views/MainWindow.xaml: WPF layout and tabs.
+- Views/MainWindow.xaml.cs: UI flow and event handling.
+- Readers/DrxIndexReader.cs: Downloads, parses, and validates drx-index.json.
+- Services/SourceSummaryService.cs: Loads source metadata for the Status tab.
+- Services/CompareService.cs: Hashes and compares required local mods.
+- Services/UpdaterService.cs: Resolves Java, runs Packwiz, launches the game,
+  and builds debug reports.
+- Models/: Settings, application state, scan results, diagnostics, and file
+  status models.
+- tools/packwiz-installer-bootstrap.jar: Bundled Packwiz updater executable.
+
+Current limitations
+-------------------
+- The scanner checks required mods, not every pack file.
+- Other pack files are summarized but not individually shown or compared.
+- Full stack traces are not yet included in debug reports.
+- Building/testing requires a Windows .NET 8 WPF environment; WSL may not have
+  the required dotnet tooling.
+
+Typical user workflow
+---------------------
+1. Open the app.
+2. Configure the Minecraft folder and launcher in Settings.
+3. Confirm the source is online.
+4. Click Scan Mods and review missing, outdated, or extra mods.
+5. Click Update Mods, then scan again to verify the result.
+6. Use Update and Play when the instance is ready.
+7. If anything fails, open Logs and export the debug report.

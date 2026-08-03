@@ -22,6 +22,7 @@ public sealed class Logger : ILogger
         _logBox.PreviewMouseDown += DisableAutoScrollForScrollbar;
     }
 
+
     public void Log(string message)
     {
         var line = $"[{DateTime.Now:HH:mm:ss}] {message}";
@@ -35,6 +36,7 @@ public sealed class Logger : ILogger
         else _logBox.Dispatcher.Invoke(() => AppendToBox(line));
     }
 
+
     public string GetFullLog()
     {
         lock (_lock)
@@ -42,6 +44,7 @@ public sealed class Logger : ILogger
             return string.Join(Environment.NewLine, _lines);
         }
     }
+
 
     public void Clear()
     {
@@ -54,6 +57,7 @@ public sealed class Logger : ILogger
         else _logBox.Dispatcher.Invoke(ClearBox);
     }
 
+
     private void AppendToBox(string line)
     {
         _logBox.AppendText(line + Environment.NewLine);
@@ -61,11 +65,14 @@ public sealed class Logger : ILogger
             _logBox.ScrollToEnd();
     }
 
+
     private void ClearBox()
     {
         _autoScroll = true;
         _logBox.Clear();
     }
+
+
 
     private void DisableAutoScroll(object sender, MouseWheelEventArgs e)
     {

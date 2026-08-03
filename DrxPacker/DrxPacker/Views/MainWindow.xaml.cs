@@ -159,6 +159,33 @@ public sealed partial class MainWindow : Window
         _logger.Log($"Launcher set: {dlg.FileName}");
     }
 
+    private void BrowseJava_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Select Java executable",
+            Filter = "Java executable (java.exe;javaw.exe)|java.exe;javaw.exe|Executables (*.exe)|*.exe|All files (*.*)|*.*"
+        };
+
+        if (!string.IsNullOrWhiteSpace(_settings.JavaPath))
+            dlg.InitialDirectory = Path.GetDirectoryName(_settings.JavaPath);
+
+        if (dlg.ShowDialog() != true) return;
+
+        _settings.JavaPath = dlg.FileName;
+        RefreshSettingsFields();
+        SaveSettings();
+        _logger.Log($"Manual Java path set: {dlg.FileName}");
+    }
+
+    private void UseAutomaticJava_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.JavaPath = string.Empty;
+        RefreshSettingsFields();
+        SaveSettings();
+        _logger.Log("Java selection set to automatic discovery.");
+    }
+
     private async void UpdateOnly_Click(object sender, RoutedEventArgs e)
     {
         await RunUpdateAsync(false);
@@ -376,29 +403,26 @@ public sealed partial class MainWindow : Window
             AppState.Error => "Error",
             _ => "Can I play?"
         };
-        TopBannerIconText.Text = state switch
+        var statusColor = state switch
         {
-            AppState.ReadyToPlay => "✓",
-            AppState.SourceOnline => "●",
-            AppState.InstanceNotScanned => "⚠",
-            AppState.ScanningInstance => "•",
-            AppState.SetupRequired => "⚠",
-            AppState.UpdatesNeeded => "⚠",
-            AppState.SourceOffline => "✕",
-            AppState.Error => "✕",
-            _ => "•"
+            AppState.ReadyToPlay => "#3DDC84",
+            AppState.SourceOnline => "#3DDC84",
+            AppState.InstanceNotScanned => "#F04444",
+            AppState.ScanningInstance => "#61AFEF",
+            AppState.SetupRequired => "#F04444",
+            AppState.UpdatesNeeded => "#F04444",
+            AppState.SourceOffline => "#F04444",
+            AppState.Error => "#F04444",
+            _ => "#AFAFAF"
         };
-        TopBannerIconText.Foreground = state switch
+        TopBannerStatusDot.Fill = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(statusColor));
+        TopBannerStatusDot.Effect = new System.Windows.Media.Effects.DropShadowEffect
         {
-            AppState.ReadyToPlay => System.Windows.Media.Brushes.LightGreen,
-            AppState.SourceOnline => System.Windows.Media.Brushes.LightGreen,
-            AppState.InstanceNotScanned => System.Windows.Media.Brushes.IndianRed,
-            AppState.ScanningInstance => System.Windows.Media.Brushes.LightSkyBlue,
-            AppState.SetupRequired => System.Windows.Media.Brushes.IndianRed,
-            AppState.UpdatesNeeded => System.Windows.Media.Brushes.IndianRed,
-            AppState.SourceOffline => System.Windows.Media.Brushes.IndianRed,
-            AppState.Error => System.Windows.Media.Brushes.IndianRed,
-            _ => System.Windows.Media.Brushes.Gray
+            Color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(statusColor),
+            BlurRadius = 8,
+            ShadowDepth = 0,
+            Opacity = 0.65,
         };
     }
 
@@ -413,6 +437,8 @@ public sealed partial class MainWindow : Window
         DisableSelectedUnknownModsButton.IsEnabled = !busy && _extraModSelections.Any(mod => mod.IsSelected);
         MinecraftBrowseButton.IsEnabled = !busy;
         LauncherBrowseButton.IsEnabled = !busy;
+        JavaBrowseButton.IsEnabled = !busy;
+        JavaAutoButton.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_settings.JavaPath);
     }
 
     private void SetSourceSummary(SourceSummary summary)
@@ -536,6 +562,10 @@ public sealed partial class MainWindow : Window
     {
         MinecraftDirTextBox.Text = _settings.MinecraftDir;
         LauncherPathTextBox.Text = _settings.LauncherPath;
+        JavaPathTextBox.Text = string.IsNullOrWhiteSpace(_settings.JavaPath)
+            ? "Automatic discovery"
+            : _settings.JavaPath;
+        JavaAutoButton.IsEnabled = !_isBusy && !string.IsNullOrWhiteSpace(_settings.JavaPath);
         PackUrlTextBox.Text = _settings.PackUrl;
     }
 

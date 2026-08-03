@@ -13,6 +13,7 @@ public sealed class DiagnosticsState
     public string LastSourceMinecraftVersion { get; set; } = string.Empty;
     public string LastSourceLoader { get; set; } = string.Empty;
 
+
     public DateTimeOffset? LastScanAt { get; set; }
     public bool? LastScanSucceeded { get; set; }
     public string LastScanError { get; set; } = string.Empty;
@@ -22,6 +23,7 @@ public sealed class DiagnosticsState
     public int? LastMissingMods { get; set; }
     public int? LastOutdatedMods { get; set; }
     public int? LastExtraMods { get; set; }
+
 
     public DateTimeOffset? LastUpdateAt { get; set; }
     public bool? LastUpdateSucceeded { get; set; }
