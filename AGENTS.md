@@ -17,17 +17,19 @@ Packwiz/client updater notes:
 Current app behavior:
 
 - WPF/.NET 8 Windows app.
-- Settings tab stores selected Minecraft folder, launcher path, and read-only pack URL.
-- Status tab shows source status, Minecraft/loader versions, required/installed/missing/unknown mod counts, scan/update actions, and issue sections.
+- Settings tab stores selected Minecraft folder and launcher path; Java path and read-only pack URL are under Advanced.
+- Status tab shows one state at a time (setup, not scanned, busy, updates needed, ready, offline, error) with a single primary action; server status is in the title bar.
+- Mods tab lists required and extra mods with search and All/Missing/Extra filters (Missing includes outdated).
 - Logs tab contains detailed scan/update diagnostics and debug report export.
 - Startup checks the pack source and validates local setup.
 - `Scan Mods` hashes local required mods and compares them with `drx-index.json`.
 - `Update Mods` runs the bundled `tools/packwiz-installer-bootstrap.jar` with Java from the selected Minecraft directory.
-- Unknown/outdated mods can be selected and moved into `disabledmods/`.
+- Extra mods can be moved into `disabledmods/`, all at once from Status or selectively from Mods. Outdated mods are fixed by `Update Mods`.
 
 Implementation notes:
 
 - Main UI: `DrxPacker/DrxPacker/Views/MainWindow.xaml`
+- Colors and control styles: `DrxPacker/DrxPacker/Views/Theme.xaml` (design reference: `mockups/ui-mockup.html`)
 - UI flow/code-behind: `DrxPacker/DrxPacker/Views/MainWindow.xaml.cs`
 - Source index reader: `DrxPacker/DrxPacker/Readers/DrxIndexReader.cs`
 - Compare logic: `DrxPacker/DrxPacker/Services/CompareService.cs`

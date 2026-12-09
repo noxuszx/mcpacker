@@ -7,6 +7,7 @@ DRX Packer is a Windows .NET 8 WPF application for keeping a DRX Reforged
 Minecraft client instance synchronized with the hosted DRX modpack.
 
 The application can:
+
 - Check whether the hosted pack source is available.
 - Display the pack, Minecraft, loader, required-mod, and other-file summary.
 - Validate a selected Minecraft instance directory and launcher path.
@@ -16,6 +17,7 @@ The application can:
 - Run the bundled Packwiz installer to update the instance.
 - Launch the configured Minecraft launcher.
 - Save logs and export a debug report for support.
+
 
 Pack source
 -----------

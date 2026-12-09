@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DRX Packer — Mockup</title>
+<style>
+  :root {
+    --canvas: #0b0b0b;
+    --bg: #141414;
+    --bg-alt: #1a1a1a;
+    --bg-hover: #222222;
+    --line: #2a2a2a;
+    --line-strong: #3a3a3a;
+
+    --fg: #ececec;
+    --fg-dim: #8c8c8c;
+    --fg-faint: #5c5c5c;
+
+    --ok: #3ea868;
+    --warn: #d4a238;
+    --err: #d9534f;
+  }
+
+  * { box-sizing: border-box; min-width: 0; border-radius: 0; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--canvas);
+    color: var(--fg);
+    font: 13.5px/1.45 "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 24px 16px;
+  }
+
+  button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+  code, pre, .mono { font-family: "Cascadia Mono", "Consolas", monospace; }
+
+  /* Preview switcher */
+  .preview-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--fg-dim);
+  }
+  .preview-bar span { margin-right: 6px; color: var(--fg-faint); text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+  .preview-bar button {
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    color: var(--fg-dim);
+  }
+  .preview-bar button:hover { color: var(--fg); border-color: var(--line-strong); }
+  .preview-bar button.on { background: var(--fg); color: #111; border-color: var(--fg); font-weight: 600; }
+
+  /* App window (680x540) */
+  .window {
+    width: 680px;
+    max-width: 100%;
+    height: 540px;
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Title bar */
+  .titlebar {
+    height: 36px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding-left: 16px;
+    background: #101010;
+    border-bottom: 1px solid var(--line);
+  }
+  .titlebar .app-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fg);
+  }
+  .srv-status {
+    margin-left: auto;
+    margin-right: 10px;
+    font-size: 11.5px;
+    color: var(--fg-dim);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sq { width: 6px; height: 6px; display: inline-block; background: var(--ok); flex: none; }
+  .sq.err { background: var(--err); }
+  .sq.warn { background: var(--warn); }
+
+  .win-btn {
+    width: 42px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    color: var(--fg-dim);
+  }
+  .win-btn:hover { background: var(--bg-hover); color: var(--fg); }
+  .win-btn.close:hover { background: #c42b1c; color: #fff; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+    padding: 0 16px;
+    gap: 20px;
+    flex: none;
+    background: var(--bg);
+  }
+  .tabs button {
+    padding: 11px 0 9px;
+    font-size: 13px;
+    color: var(--fg-dim);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+  .tabs button:hover { color: var(--fg); }
+  .tabs button.on { color: var(--fg); border-bottom-color: var(--fg); font-weight: 600; }
+
+  /* Pages */
+  .page { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+  .page.on { display: flex; }
+
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 26px 24px 20px;
+  }
+  .content::-webkit-scrollbar { width: 6px; }
+  .content::-webkit-scrollbar-thumb { background: var(--line-strong); }
+
+  /* Overview */
+  .kicker {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--fg-dim);
+    margin-bottom: 6px;
+  }
+  .kicker.ok { color: var(--ok); }
+  .kicker.err { color: var(--err); }
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .lead {
+    margin: 0;
+    color: var(--fg-dim);
+    max-width: 520px;
+  }
+
+  /* Flat progress + metrics strip */
+  .meter-block {
+    margin-top: 28px;
+  }
+  .meter-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--fg-dim);
+    margin-bottom: 8px;
+  }
+  .meter-track {
+    height: 4px;
+    background: var(--line);
+    display: flex;
+    width: 100%;
+  }
+  .meter-fill {
+    height: 100%;
+    background: var(--fg);
+    transition: width .2s linear;
+  }
+  .meter-fill.ok { background: var(--ok); }
+  .meter-fill.err { background: var(--err); }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    margin-top: 22px;
+  }
+  .metric {
+    padding: 14px 16px 14px 0;
+    border-right: 1px solid var(--line);
+  }
+  .metric:not(:first-child) { padding-left: 16px; }
+  .metric:last-child { border-right: 0; }
+  .metric .num {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+  .metric .lbl {
+    font-size: 11.5px;
+    color: var(--fg-dim);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Notice strip */
+  .notice {
+    margin-top: 18px;
+    padding: 12px 14px;
+    background: var(--bg-alt);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--warn);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .notice .txt { flex: 1; font-size: 13px; }
+  .notice .txt b { display: block; font-weight: 600; }
+  .notice .txt span { color: var(--fg-dim); font-size: 12.5px; }
+
+  /* First launch setup box */
+  .folder-box {
+    margin-top: 24px;
+    padding: 18px 20px;
+    background: var(--bg-alt);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--fg);
+  }
+  .folder-box b { display: block; margin-bottom: 4px; font-size: 13.5px; }
+  .folder-box span { color: var(--fg-dim); font-size: 13px; }
+  .folder-box code { color: var(--fg); background: var(--bg); padding: 1px 5px; border: 1px solid var(--line); font-size: 12px; }
+
+  /* Footer */
+  .footer {
+    flex: none;
+    padding: 12px 24px;
+    border-top: 1px solid var(--line);
+    background: #101010;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .meta {
+    margin-right: auto;
+    font-size: 12px;
+    color: var(--fg-dim);
+  }
+
+  /* Sharp buttons */
+  .btn-primary {
+    height: 36px;
+    padding: 0 18px;
+    background: var(--fg);
+    color: #111;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .btn-primary:hover { background: #ffffff; }
+  .btn-primary:disabled { opacity: 0.4; cursor: default; }
+  .btn-primary.ok { background: var(--ok); color: #0b1910; }
+  .btn-primary.ok:hover { background: #48be77; }
+
+  .btn-secondary {
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-alt);
+    color: var(--fg);
+    font-size: 12.5px;
+  }
+  .btn-secondary:hover { background: var(--bg-hover); border-color: #555; }
+
+  .btn-text {
+    height: 32px;
+    padding: 0 10px;
+    color: var(--fg-dim);
+    font-size: 12.5px;
+  }
+  .btn-text:hover { color: var(--fg); }
+
+  /* Mods page */
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .toolbar input {
+    flex: 1;
+    height: 34px;
+    padding: 0 10px;
+    background: var(--bg-alt);
+    border: 1px solid var(--line-strong);
+    color: var(--fg);
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+  }
+  .toolbar input:focus { border-color: var(--fg); }
+  .toolbar input::placeholder { color: var(--fg-faint); }
+
+  .filter-group {
+    display: flex;
+    border: 1px solid var(--line-strong);
+  }
+  .filter-group button {
+    height: 32px;
+    padding: 0 11px;
+    font-size: 12.5px;
+    color: var(--fg-dim);
+    border-right: 1px solid var(--line);
+  }
+  .filter-group button:last-child { border-right: 0; }
+  .filter-group button:hover { color: var(--fg); }
+  .filter-group button.on { background: var(--bg-hover); color: var(--fg); font-weight: 600; }
+
+  table.mod-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.mod-table td {
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  table.mod-table td:last-child {
+    text-align: right;
+    color: var(--fg-dim);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  table.mod-table tr:hover td { background: var(--bg-alt); }
+  table.mod-table td .sq { margin-right: 7px; vertical-align: 1px; }
+
+  /* Settings page */
+  .setting-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .setting-row:first-child { padding-top: 0; }
+  .setting-info { flex: 1; min-width: 0; }
+  .setting-label { font-weight: 600; font-size: 13px; }
+  .setting-val {
+    font-size: 12px;
+    color: var(--fg-dim);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .setting-status { font-size: 12px; margin-top: 4px; color: var(--ok); }
+  .setting-status.bad { color: var(--err); }
+
+  details { margin-top: 14px; }
+  details summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    color: var(--fg-dim);
+    padding: 4px 0;
+    user-select: none;
+  }
+  details summary:hover { color: var(--fg); }
+
+  /* Logs page */
+  .log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+    gap: 16px;
+  }
+  .log-header b { display: block; font-size: 13.5px; }
+  .log-header span { font-size: 12.5px; color: var(--fg-dim); }
+
+  pre.log {
+    margin: 0;
+    padding: 14px;
+    background: #0e0e0e;
+    border: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.65;
+    color: #a8a8a8;
+    overflow-x: auto;
+  }
+  pre.log .ok { color: var(--ok); }
+  pre.log .warn { color: var(--warn); }
+  pre.log .err { color: var(--err); }
+</style>
+</head>
+<body>
+
+<div class="preview-bar" id="previewBar"></div>
+
+<div class="window">
+  <div class="titlebar">
+    <span class="app-name">DRX Packer</span>
+    <span class="srv-status mono" id="srvStatus"></span>
+    <button class="win-btn" aria-label="Minimize">&#8211;</button>
+    <button class="win-btn close" aria-label="Close">&#10005;</button>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-p="home" class="on">Status</button>
+    <button data-p="mods">Mods</button>
+    <button data-p="settings">Settings</button>
+    <button data-p="logs">Logs</button>
+  </div>
+
+  <section class="page on" id="home"></section>
+
+  <section class="page" id="mods">
+    <div class="content">
+      <div class="toolbar">
+        <input id="q" placeholder="Filter mods…" aria-label="Filter mods">
+        <div class="filter-group" id="seg">
+          <button data-f="all" class="on">All</button>
+          <button data-f="miss">Missing (12)</button>
+          <button data-f="extra">Extra (2)</button>
+        </div>
+      </div>
+      <table class="mod-table" id="modList"></table>
+    </div>
+    <div class="footer">
+      <div class="meta mono">184 required mods</div>
+      <button class="btn-secondary">Open mods folder</button>
+    </div>
+  </section>
+
+  <section class="page" id="settings">
+    <div class="content">
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">Minecraft folder</div>
+          <div class="setting-val mono" id="mcpath"></div>
+          <div class="setting-status" id="mcok"></div>
+        </div>
+        <button class="btn-secondary">Browse…</button>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">Launcher <span style="color:var(--fg-dim);font-weight:400">(optional)</span></div>
+          <div class="setting-val mono">C:\Program Files\PrismLauncher\prismlauncher.exe</div>
+        </div>
+        <button class="btn-secondary">Browse…</button>
+      </div>
+      <details>
+        <summary>Advanced</summary>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label">Java runtime</div>
+            <div class="setting-val mono">Automatic (detected from instance)</div>
+          </div>
+          <button class="btn-secondary">Change</button>
+        </div>
+        <div class="setting-row" style="border-bottom:0">
+          <div class="setting-info">
+            <div class="setting-label">Pack URL</div>
+            <div class="setting-val mono">https://drx-mods-client.blankxv.workers.dev/minecraft/pack.toml</div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="page" id="logs">
+    <div class="content">
+      <div class="log-header">
+        <div>
+          <b>Diagnostics &amp; debug report</b>
+          <span>Export a report file and send it to Nox if updates or launching fail.</span>
+        </div>
+        <button class="btn-primary">Export report</button>
+      </div>
+      <pre class="log">02:46:01  Checking pack source...
+02:46:01  <span class="ok">Source online</span> — 184 required mods, 14 pack files
+02:46:03  Scanning local mods directory...
+02:46:04  <span class="err">Missing</span>  farmersdelight-1.21.1-1.2.6.jar
+02:46:04  <span class="warn">Extra</span>    OptiFine_HD_U_I6.jar
+02:46:04  Scan complete: 172 ready, 12 missing, 2 extra</pre>
+    </div>
+  </section>
+</div>
+
+<script>
+{
+  const TOTAL = 184;
+  const META = '<div class="meta mono">MC 1.21.1 / NeoForge 21.1.235</div>';
+
+  const STATES = {
+    setup: {
+      label: 'First launch',
+      online: true,
+      html: () => `
+        <div class="content">
+          <div class="kicker">Initial setup</div>
+          <h1>Select your Minecraft folder</h1>
+          <p class="lead">Choose your DRX instance folder once so DRX Packer can verify and update your mods.</p>
+          <div class="folder-box">
+            <b>Where to find it</b>
+            <span>Select the <code>minecraft</code> or <code>.minecraft</code> directory inside your Prism Launcher instance.</span>
+          </div>
+        </div>
+        <div class="footer">
+          ${META}
+          <button class="btn-primary" data-go="check">Choose folder</button>
+        </div>`
+    },
+    check: {
+      label: 'Ready to scan',
+      online: true,
+      html: () => `
+        <div class="content">
+          <div class="kicker">Not scanned</div>
+          <h1>Check your local mods</h1>
+          <p class="lead">Compare your installed mods against the ${TOTAL} required mods in the current DRX pack.</p>
+          <div class="meter-block">
+            <div class="meter-head mono"><span>READY TO SCAN</span><span>0 / ${TOTAL}</span></div>
+            <div class="meter-track"><div class="meter-fill" style="width:0%"></div></div>
+          </div>
+          <div class="metrics">
+            <div class="metric"><div class="num mono">${TOTAL}</div><div class="lbl">Required mods</div></div>
+            <div class="metric"><div class="num mono">14</div><div class="lbl">Pack files</div></div>
+            <div class="metric"><div class="num mono">—</div><div class="lbl">Last scan</div></div>
+          </div>
+        </div>
+        <div class="footer">
+          ${META}
+          <button class="btn-primary" data-go="checking">Scan mods</button>
+        </div>`
+    },
+    checking: {
+      label: 'Scanning',
+      online: true,
+      html: () => `
+        <div class="content">
+          <div class="kicker">Scanning</div>
+          <h1>Checking your mods…</h1>
+          <p class="lead">Hashing local mod files and comparing against drx-index.json.</p>
+          <div class="meter-block">
+            <div class="meter-head mono"><span>PROGRESS</span><span id="scanCount">0 / ${TOTAL}</span></div>
+            <div class="meter-track"><div class="meter-fill" id="scanBar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="footer">
+          ${META}
+          <button class="btn-primary" disabled>Scanning…</button>
+        </div>`,
+      after: runScan
+    },
+    update: {
+      label: 'Needs update',
+      online: true,
+      html: () => `
+        <div class="content">
+          <div class="kicker err">Action required</div>
+          <h1>12 mods need updating</h1>
+          <p class="lead">Required mods are missing or out of date. Run an update to sync with the server.</p>
+          <div class="meter-block">
+            <div class="meter-head mono"><span>PACK SYNC</span><span>172 / ${TOTAL}</span></div>
+            <div class="meter-track">
+              <div class="meter-fill ok" style="width:${(172/TOTAL)*100}%"></div>
+              <div class="meter-fill err" style="width:${(12/TOTAL)*100}%"></div>
+            </div>
+          </div>
+          <div class="metrics">
+            <div class="metric"><div class="num mono">172</div><div class="lbl"><i class="sq"></i>Installed</div></div>
+            <div class="metric"><div class="num mono">12</div><div class="lbl"><i class="sq err"></i>Missing / old</div></div>
+            <div class="metric"><div class="num mono">2</div><div class="lbl"><i class="sq warn"></i>Extra</div></div>
+          </div>
+          <div class="notice">
+            <div class="txt">
+              <b>2 extra mods found</b>
+              <span>Move them to disabledmods/ to avoid server mismatch errors.</span>
+            </div>
+            <button class="btn-text" data-tab="mods">Review</button>
+            <button class="btn-secondary">Disable</button>
+          </div>
+        </div>
+        <div class="footer">
+          ${META}
+          <button class="btn-text" data-go="checking">Rescan</button>
+          <button class="btn-primary" data-go="ready">Update mods</button>
+        </div>`
+    },
+    ready: {
+      label: 'Up to date',
+      online: true,
+      html: () => `
+        <div class="content">
+          <div class="kicker ok">Up to date</div>
+          <h1>Ready to play</h1>
+          <p class="lead">All ${TOTAL} required mods match the DRX server. Verified at 02:46 AM.</p>
+          <div class="meter-block">
+            <div class="meter-head mono"><span>PACK SYNC</span><span>${TOTAL} / ${TOTAL}</span></div>
+            <div class="meter-track"><div class="meter-fill ok" style="width:100%"></div></div>
+          </div>
+          <div class="metrics">
+            <div class="metric"><div class="num mono">${TOTAL}</div><div class="lbl"><i class="sq"></i>Installed</div></div>
+            <div class="metric"><div class="num mono">0</div><div class="lbl">Missing</div></div>
+            <div class="metric"><div class="num mono">0</div><div class="lbl">Extra</div></div>
+          </div>
+        </div>
+        <div class="footer">
+          ${META}
+          <button class="btn-text" data-go="checking">Scan again</button>
+          <button class="btn-primary ok">Launch game</button>
+        </div>`
+    },
+    offline: {
+      label: 'Server offline',
+      online: false,
+      html: () => `
+        <div class="content">
+          <div class="kicker err">Offline</div>
+          <h1>Can't reach the pack server</h1>
+          <p class="lead">Check your internet connection. If that's working, the pack host may be temporarily down.</p>
+          <div class="meter-block">
+            <div class="meter-head mono"><span>HOST</span><span>UNREACHABLE</span></div>
+            <div class="meter-track"><div class="meter-fill err" style="width:100%;opacity:0.4"></div></div>
+          </div>
+        </div>
+        <div class="footer">
+          ${META}
+          <button class="btn-text" data-tab="logs">Logs</button>
+          <button class="btn-primary" data-go="check">Retry</button>
+        </div>`
+    }
+  };
+
+  let timer;
+  function runScan() {
+    let i = 0;
+    const countEl = document.getElementById('scanCount');
+    const barEl = document.getElementById('scanBar');
+    timer = setInterval(() => {
+      i = Math.min(TOTAL, i + 9);
+      countEl.textContent = `${i} / ${TOTAL}`;
+      barEl.style.width = `${(i / TOTAL) * 100}%`;
+      if (i >= TOTAL) {
+        clearInterval(timer);
+        setTimeout(() => go('update'), 350);
+      }
+    }, 45);
+  }
+
+  function go(stateKey) {
+    clearInterval(timer);
+    const st = STATES[stateKey];
+    document.getElementById('home').innerHTML = st.html();
+    document.getElementById('srvStatus').innerHTML = st.online
+      ? '<i class="sq"></i>ONLINE'
+      : '<i class="sq err"></i>OFFLINE';
+
+    const isSetup = stateKey === 'setup';
+    document.getElementById('mcpath').textContent = isSetup
+      ? 'Not configured'
+      : 'C:\\Users\\you\\AppData\\Roaming\\PrismLauncher\\instances\\DRX - Reforged\\minecraft';
+    const mcok = document.getElementById('mcok');
+    mcok.className = 'setting-status' + (isSetup ? ' bad' : '');
+    mcok.textContent = isSetup ? 'Select a folder to enable scanning' : 'Valid instance — 184 mods found';
+
+    document.querySelectorAll('#previewBar button').forEach(b => b.classList.toggle('on', b.dataset.s === stateKey));
+    tab('home');
+    if (st.after) st.after();
+  }
+
+  function tab(pageId) {
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === pageId));
+    document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === pageId));
+  }
+
+  const MODS = [
+    ['Create', 'miss'],
+    ["Farmer's Delight", 'miss'],
+    ['OptiFine_HD_U_I6.jar', 'extra'],
+    ['minimap-old-1.20.jar', 'extra'],
+    ['Applied Energistics 2', 'ok'],
+    ['Jade', 'ok'],
+    ['Just Enough Items', 'ok'],
+    ['Sodium', 'ok'],
+    ["Xaero's Minimap", 'ok'],
+    ['Waystones', 'ok']
+  ];
+  const LABEL = {
+    ok: ['Installed', ''],
+    miss: ['Missing', 'err'],
+    extra: ['Extra', 'warn']
+  };
+  let filter = 'all';
+
+  function renderMods() {
+    const q = document.getElementById('q').value.toLowerCase();
+    document.getElementById('modList').innerHTML = MODS
+      .filter(([name, kind]) => (filter === 'all' || kind === filter) && name.toLowerCase().includes(q))
+      .map(([name, kind]) => `
+        <tr>
+          <td>${name}</td>
+          <td class="mono"><i class="sq ${LABEL[kind][1]}"></i>${LABEL[kind][0]}</td>
+        </tr>`).join('');
+  }
+
+  function setFilter(f) {
+    filter = f;
+    document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+    renderMods();
+  }
+
+  document.getElementById('previewBar').innerHTML = '<span>State</span>' +
+    Object.entries(STATES).map(([k, v]) => `<button data-s="${k}">${v.label}</button>`).join('');
+
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.s) go(btn.dataset.s);
+    else if (btn.dataset.go) go(btn.dataset.go);
+    else if (btn.dataset.tab) {
+      tab(btn.dataset.tab);
+      if (btn.dataset.tab === 'mods') setFilter('extra');
+    }
+    else if (btn.dataset.p) tab(btn.dataset.p);
+    else if (btn.dataset.f) setFilter(btn.dataset.f);
+  });
+
+  document.getElementById('q').addEventListener('input', renderMods);
+  renderMods();
+  go('update');
+}
+</script>
+</body>
+</html>
