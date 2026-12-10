@@ -1,92 +1,27 @@
 # DRX Packer
 
-Windows updater wrapper for the DRX Reforged client modpack.
+Windows (.NET 8 / WPF) updater for the DRX Reforged client modpack.
 
-The app is intended for friend testing and support: it checks whether the hosted pack source is online, scans a selected Minecraft instance for required mods, runs the bundled Packwiz installer, and exports a debug report when something goes wrong.
+## What it does
 
-## What It Does
+- Checks pack server availability and displays Minecraft/loader versions.
+- Scans your local `mods/` folder against `drx-index.json` hashes to find missing, outdated, and extra mods.
+- Moves extra local mods into `disabledmods/` (all at once or selectively).
+- Runs the bundled `tools/packwiz-installer-bootstrap.jar` using an auto-detected 64-bit Java 21+ runtime (or a manual path in Settings).
+- Launches your configured Minecraft launcher once ready and exports debug reports from the Logs tab.
 
-- Fetches the hosted DRX source index derived from the Packwiz pack URL.
-- Shows pack source status, Minecraft version, loader version, and required mod count.
-- Validates the selected Minecraft instance folder.
-- Scans local `mods/` files against the DRX index hashes.
-- Shows missing mods, outdated mods, and unknown local mods.
-- Moves selected unknown mods into `disabledmods/`.
-- Runs `tools/packwiz-installer-bootstrap.jar` with Java to update the pack.
-- Stores detailed logs and diagnostics in the Logs tab and debug report.
+## Pack source
 
-## Pack Source
+- **Packwiz URL**: `https://drx-mods-client.blankxv.workers.dev/minecraft/pack.toml`
+- **Index URL** (derived automatically): `https://drx-mods-client.blankxv.workers.dev/minecraft/drx-index.json`
 
-Hosted Packwiz URL:
+## Build & release
 
-```text
-https://drx-mods-client.blankxv.workers.dev/minecraft/pack.toml
-```
+- Open `DrxPacker/DrxPacker.sln` in Visual Studio (.NET 8 Windows Desktop / WPF).
+- **Publish**: Folder profile, `Release`, `win-x64`, self-contained, single-file. Zip the output and ensure `tools/packwiz-installer-bootstrap.jar` is included.
 
-The app derives the source index URL from the Packwiz URL by replacing `pack.toml` with:
+## Notes
 
-```text
-drx-index.json
-```
-
-Current default source:
-
-```text
-https://drx-mods-client.blankxv.workers.dev/minecraft/drx-index.json
-```
-
-## Project Layout
-
-```text
-DrxPacker/DrxPacker.sln
-DrxPacker/DrxPacker/
-  Views/          WPF window and UI event flow
-  Services/       update, compare, source summary, and logging services
-  Readers/        DRX index reader
-  Models/         app state, diagnostics, settings, and scan result models
-  Helpers/        filesystem and string helpers
-  tools/          bundled packwiz installer bootstrap jar
-```
-
-## Development
-
-Open the solution in Visual Studio:
-
-```text
-DrxPacker/DrxPacker.sln
-```
-
-The app targets:
-
-```text
-.NET 8
-WPF
-Windows
-```
-
-The app depends on Java being available on the user's `PATH` when running updates.
-
-## Release Build
-
-Use Visual Studio Publish with:
-
-```text
-Target: Folder
-Configuration: Release
-Target runtime: win-x64
-Deployment mode: Self-contained
-Produce single file: true
-```
-
-Zip the publish output folder, making sure this file is included:
-
-```text
-tools/packwiz-installer-bootstrap.jar
-```
-
-## Current Notes
-
-- Local settings are loaded from `settings.json` next to the executable when present.
-- Old GitHub-hosted pack URLs are migrated to the current Cloudflare-hosted URL automatically.
-- The scanner currently compares required mods. Other pack files are summarized from the source index but are not individually compared in the main scan.
-- Planned self-updating for the DRX Packer app is tracked in `APP_UPDATES.md`.
+- Settings are stored in `settings.json` next to the executable (legacy GitHub pack URLs migrate automatically).
+- Scans currently compare required mods; other pack files are counted in the summary only.
+- Planned app self-updates are tracked in `APP_UPDATES.md`.

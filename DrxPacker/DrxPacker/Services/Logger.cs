@@ -45,31 +45,11 @@ public sealed class Logger : ILogger
         }
     }
 
-
-    public void Clear()
-    {
-        lock (_lock)
-        {
-            _lines.Clear();
-        }
-
-        if (_logBox.Dispatcher.CheckAccess()) ClearBox();
-        else _logBox.Dispatcher.Invoke(ClearBox);
-    }
-
-
     private void AppendToBox(string line)
     {
         _logBox.AppendText(line + Environment.NewLine);
         if (_autoScroll)
             _logBox.ScrollToEnd();
-    }
-
-
-    private void ClearBox()
-    {
-        _autoScroll = true;
-        _logBox.Clear();
     }
 
 

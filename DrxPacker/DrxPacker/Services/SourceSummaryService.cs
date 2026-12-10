@@ -4,7 +4,7 @@ using DrxPacker.Readers;
 
 namespace DrxPacker.Services;
 
-public sealed class SourceSummaryService : ISourceSummaryService
+public sealed class SourceSummaryService
 {
     private readonly AppSettings _settings;
     private readonly ILogger _logger;

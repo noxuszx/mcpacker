@@ -6,7 +6,7 @@ using DrxPacker.Readers;
 
 namespace DrxPacker.Services;
 
-public sealed class CompareService : ICompareService
+public sealed class CompareService
 {
     private readonly AppSettings _settings;
     private readonly ILogger _logger;
@@ -56,23 +56,8 @@ public sealed class CompareService : ICompareService
                         progress?.Report($"Checking required mods {i} of {index.Mods.Count}...");
 
                     var status = CompareMod(minecraftDir, index.Mods[i]);
-                    result.RequiredFiles.Add(status);
-
-                    switch (status.State)
-                    {
-                        case PackFileState.Ok:
-                            result.Ok.Add(status);
-                            break;
-                        case PackFileState.Missing:
-                            result.Missing.Add(status);
-                            break;
-                        case PackFileState.Outdated:
-                            result.Outdated.Add(status);
-                            break;
-                    }
-
-                    if (status.IsMod)
-                        requiredModFiles.Add(Path.GetFileName(status.ExpectedLocalPath));
+                    result.RequiredMods.Add(status);
+                    requiredModFiles.Add(Path.GetFileName(status.ExpectedLocalPath));
                 }
 
                 progress?.Report("Finding extra local mods...");
@@ -96,18 +81,18 @@ public sealed class CompareService : ICompareService
                 }
 
                 progress?.Report("Finalizing scan results...");
-                var totalFiles = result.RequiredFiles.Count + result.ExtraMods.Count;
+                var totalFiles = result.RequiredModCount + result.ExtraCount;
                 _logger.Log($"Parsed {result.RequiredModCount} required mods");
                 _logger.Log($"Source tracks {index.DisplayOtherFileCount} other pack files");
                 _logger.Log($"Compared {totalFiles} total files");
                 _logger.Log(
-                    $"Missing: {result.Missing.Count}, Outdated: {result.Outdated.Count}, Extra: {result.ExtraMods.Count}"
+                    $"Missing: {result.MissingModCount}, Outdated: {result.OutdatedModCount}, Extra: {result.ExtraCount}"
                 );
 
-                foreach (var item in result.Missing)
+                foreach (var item in result.MissingMods)
                     _logger.Log($"Missing file: {item.RelativePath}");
 
-                foreach (var item in result.Outdated)
+                foreach (var item in result.OutdatedMods)
                     _logger.Log(
                         $"Outdated hash mismatch: {item.RelativePath} expected {item.ExpectedHash}, actual {item.ActualHash ?? "(missing)"}"
                     );
@@ -147,12 +132,9 @@ public sealed class CompareService : ICompareService
             Name = StringHelper.FirstNonEmpty(mod.Name, Path.GetFileNameWithoutExtension(filename), filename),
             RelativePath = StringHelper.FirstNonEmpty(mod.ManifestPath, $"mods/{filename}"),
             ExpectedLocalPath = expectedLocalPath,
-            Category = "Mods",
-            HashFormat = mod.HashFormat,
             ExpectedHash = expectedHash,
             ActualHash = actualHash,
             State = state,
-            IsMod = true,
         };
     }
 

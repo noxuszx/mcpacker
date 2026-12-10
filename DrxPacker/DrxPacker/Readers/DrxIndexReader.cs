@@ -7,10 +7,9 @@ namespace DrxPacker.Readers;
 public sealed class DrxIndex
 {
     public int SchemaVersion { get; init; }
-    public DateTimeOffset? GeneratedAt { get; init; }
     public DrxIndexPack Pack { get; init; } = new();
     public List<DrxIndexMod> Mods { get; init; } = [];
-    public List<DrxIndexOtherFile> OtherFiles { get; init; } = [];
+    public List<JsonElement> OtherFiles { get; init; } = [];
     public int? OtherFileCount { get; init; }
 
     public int DisplayOtherFileCount => OtherFileCount ?? OtherFiles.Count;
@@ -19,7 +18,6 @@ public sealed class DrxIndex
 public sealed class DrxIndexPack
 {
     public string Name { get; init; } = string.Empty;
-    public string Version { get; init; } = string.Empty;
     public string Minecraft { get; init; } = string.Empty;
     public DrxIndexLoader Loader { get; init; } = new();
 }
@@ -35,14 +33,6 @@ public sealed class DrxIndexMod
     public string Name { get; init; } = string.Empty;
     public string FileName { get; init; } = string.Empty;
     public string ManifestPath { get; init; } = string.Empty;
-    public string Side { get; init; } = string.Empty;
-    public string HashFormat { get; init; } = string.Empty;
-    public string Hash { get; init; } = string.Empty;
-}
-
-public sealed class DrxIndexOtherFile
-{
-    public string Path { get; init; } = string.Empty;
     public string HashFormat { get; init; } = string.Empty;
     public string Hash { get; init; } = string.Empty;
 }

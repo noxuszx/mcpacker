@@ -4,7 +4,6 @@ public enum AppState
 {
     SetupRequired,
     SourceChecking,
-    SourceOnline,
     SourceOffline,
     InstanceNotScanned,
     ScanningInstance,

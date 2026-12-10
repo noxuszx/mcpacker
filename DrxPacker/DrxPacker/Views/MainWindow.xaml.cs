@@ -16,9 +16,9 @@ public sealed partial class MainWindow : Window
     private readonly AppSettings _settings;
     private readonly ILogger _logger;
     private readonly DiagnosticsState _diagnostics = new();
-    private readonly IUpdaterService _updater;
-    private readonly ICompareService _compare;
-    private readonly ISourceSummaryService _sourceSummary;
+    private readonly UpdaterService _updater;
+    private readonly CompareService _compare;
+    private readonly SourceSummaryService _sourceSummary;
     private readonly List<ModRow> _modRows = [];
     private CompareResult _lastCompareResult = new();
     private SourceSummary? _source;
@@ -418,10 +418,11 @@ public sealed partial class MainWindow : Window
 
     private void Render()
     {
+        var validation = ValidateLocalSetup();
         RenderServerStatus();
 
         VersionText.Text = _source is { IsOnline: true }
-            ? $"MC {StringHelper.FirstOrFallback(_source.MinecraftVersion, "?")} / {StringHelper.FirstOrFallback(_source.LoaderDisplay, "?")}"
+            ? $"MC {StringHelper.FirstNonEmpty(_source.MinecraftVersion, "?")} / {StringHelper.FirstNonEmpty(_source.LoaderDisplay, "?")}"
             : string.Empty;
 
         if (_isBusy)
@@ -437,7 +438,7 @@ public sealed partial class MainWindow : Window
                     RenderUpdatesNeeded();
                     break;
                 case Models.AppState.ReadyToPlay:
-                    RenderReady();
+                    RenderReady(validation);
                     break;
                 case Models.AppState.SourceOffline:
                     RenderOffline();
@@ -451,7 +452,7 @@ public sealed partial class MainWindow : Window
             }
         }
 
-        RefreshControls();
+        RefreshControls(validation);
     }
 
     private void RenderServerStatus()
@@ -519,7 +520,7 @@ public sealed partial class MainWindow : Window
         SetSecondaryAction("Rescan", async () => await RunCompareAsync());
     }
 
-    private void RenderReady()
+    private void RenderReady(SetupValidationResult validation)
     {
         var result = _lastCompareResult;
         var verified = _lastScanAt is null ? string.Empty : $" Verified at {_lastScanAt:t}.";
@@ -531,7 +532,7 @@ public sealed partial class MainWindow : Window
             $"All {result.RequiredModCount} required mods match the DRX server.{verified}");
         ShowScanResult(result);
 
-        if (ValidateLocalSetup().CanUpdateAndPlay)
+        if (validation.CanUpdateAndPlay)
             SetPrimaryAction("Launch game", LaunchGame, "LaunchButton");
         else
             SetPrimaryAction("Set launcher", () => Tabs.SelectedIndex = 2);
@@ -564,7 +565,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowScanResult(CompareResult result)
     {
-        var ok = result.OkMods.Count();
+        var ok = result.OkModCount;
         var bad = result.MissingModCount + result.OutdatedModCount;
         var extra = result.ExtraCount;
 
@@ -649,9 +650,9 @@ public sealed partial class MainWindow : Window
         System.Windows.MessageBox.Show(this, message, "DRX Packer", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
-    private void RefreshControls()
+    private void RefreshControls(SetupValidationResult? validation = null)
     {
-        var validation = ValidateLocalSetup();
+        validation ??= ValidateLocalSetup();
 
         OpenModsFolderButton.IsEnabled = !_isBusy && validation.IsValid;
         DisableExtrasButton.IsEnabled = !_isBusy;
@@ -665,16 +666,7 @@ public sealed partial class MainWindow : Window
 
     private void RecordSourceDiagnostics(SourceSummary summary)
     {
-        _diagnostics.LastSourceCheckAt = summary.LastChecked;
-        _diagnostics.LastSourceOnline = summary.IsOnline;
-        _diagnostics.LastSourceUrl = summary.SourceUrl;
-        _diagnostics.LastSourceStatusCode = summary.StatusCode;
-        _diagnostics.LastSourceError = summary.ErrorMessage ?? string.Empty;
-        _diagnostics.LastSourceModCount = summary.IsOnline ? summary.RequiredMods : null;
-        _diagnostics.LastSourceOtherFileCount = summary.IsOnline ? summary.OtherPackFiles : null;
-        _diagnostics.LastSourcePackName = summary.PackName;
-        _diagnostics.LastSourceMinecraftVersion = summary.MinecraftVersion;
-        _diagnostics.LastSourceLoader = summary.LoaderDisplay;
+        _diagnostics.LastSource = summary;
 
         if (summary.IsOnline)
             _logger.Log($"source diagnostic: online; mods={summary.RequiredMods}; otherFiles={summary.OtherPackFiles}; url={summary.SourceUrl}");
@@ -688,11 +680,7 @@ public sealed partial class MainWindow : Window
         _diagnostics.LastScanSucceeded = true;
         _diagnostics.LastScanError = string.Empty;
         _diagnostics.LastScanHttpStatusCode = null;
-        _diagnostics.LastRequiredMods = result.RequiredModCount;
-        _diagnostics.LastInstalledMods = result.InstalledModCount;
-        _diagnostics.LastMissingMods = result.MissingModCount;
-        _diagnostics.LastOutdatedMods = result.OutdatedModCount;
-        _diagnostics.LastExtraMods = result.ExtraCount;
+        _diagnostics.LastScan = result;
     }
 
     private void RecordScanFailure(Exception ex)
@@ -703,11 +691,7 @@ public sealed partial class MainWindow : Window
         _diagnostics.LastScanHttpStatusCode = ex is System.Net.Http.HttpRequestException { StatusCode: not null } httpEx
             ? (int)httpEx.StatusCode.Value
             : null;
-        _diagnostics.LastRequiredMods = null;
-        _diagnostics.LastInstalledMods = null;
-        _diagnostics.LastMissingMods = null;
-        _diagnostics.LastOutdatedMods = null;
-        _diagnostics.LastExtraMods = null;
+        _diagnostics.LastScan = null;
     }
 
     private SetupValidationResult ValidateLocalSetup()
@@ -723,11 +707,9 @@ public sealed partial class MainWindow : Window
 
         return new SetupValidationResult
         {
-            MinecraftFolderState = !minecraftSet ? "Missing" : !minecraftExists ? "Invalid" : !minecraftLooksRight ? "Invalid" : "Set",
-            LauncherState = !launcherSet ? "Missing" : !launcherExists ? "Invalid" : "Set",
-            PackUrlState = packUrlSet ? "Set" : "Missing",
-            IsValid = minecraftSet && minecraftExists && minecraftLooksRight && packUrlSet,
-            CanUpdateAndPlay = launcherSet && launcherExists,
+            MinecraftFolderState = !minecraftSet ? "Missing" : !minecraftExists || !minecraftLooksRight ? "Invalid" : "Set",
+            IsValid = minecraftLooksRight && packUrlSet,
+            CanUpdateAndPlay = launcherExists,
         };
     }
 

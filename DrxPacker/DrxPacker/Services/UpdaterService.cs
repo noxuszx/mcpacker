@@ -7,7 +7,7 @@ using DrxPacker.Models;
 
 namespace DrxPacker.Services;
 
-public sealed class UpdaterService : IUpdaterService
+public sealed class UpdaterService
 {
     private readonly AppSettings _settings;
     private readonly ILogger _logger;
@@ -211,6 +211,8 @@ public sealed class UpdaterService : IUpdaterService
     {
         var appVersion = Assembly.GetEntryAssembly()?.GetName()?.Version?.ToString(3) ?? "0.1.0";
         var javaVersion = GetJavaVersion();
+        var source = _diagnostics.LastSource;
+        var scan = _diagnostics.LastScan;
 
         return string.Join(
             Environment.NewLine,
@@ -232,26 +234,26 @@ public sealed class UpdaterService : IUpdaterService
             "",
             "--- Source ---",
             $"Problem Area:     {GetProblemArea()}",
-            $"Last Checked:     {StringHelper.FormatTime(_diagnostics.LastSourceCheckAt)}",
-            $"Source URL:       {StringHelper.BlankOrValue(_diagnostics.LastSourceUrl)}",
-            $"Online:           {StringHelper.FormatBool(_diagnostics.LastSourceOnline)}",
-            $"HTTP Status:      {_diagnostics.LastSourceStatusCode?.ToString() ?? "(none)"}",
-            $"Pack:             {StringHelper.BlankOrValue(_diagnostics.LastSourcePackName)}",
-            $"Minecraft:        {StringHelper.BlankOrValue(_diagnostics.LastSourceMinecraftVersion)}",
-            $"Loader:           {StringHelper.BlankOrValue(_diagnostics.LastSourceLoader)}",
-            $"Required Mods:    {_diagnostics.LastSourceModCount?.ToString() ?? "(unknown)"}",
-            $"Other Files:      {_diagnostics.LastSourceOtherFileCount?.ToString() ?? "(unknown)"}",
-            $"Source Error:     {StringHelper.BlankOrValue(_diagnostics.LastSourceError)}",
+            $"Last Checked:     {StringHelper.FormatTime(source?.LastChecked)}",
+            $"Source URL:       {StringHelper.BlankOrValue(source?.SourceUrl)}",
+            $"Online:           {StringHelper.FormatBool(source?.IsOnline)}",
+            $"HTTP Status:      {source?.StatusCode?.ToString() ?? "(none)"}",
+            $"Pack:             {StringHelper.BlankOrValue(source?.PackName)}",
+            $"Minecraft:        {StringHelper.BlankOrValue(source?.MinecraftVersion)}",
+            $"Loader:           {StringHelper.BlankOrValue(source?.LoaderDisplay)}",
+            $"Required Mods:    {(source is { IsOnline: true } ? source.RequiredMods.ToString() : "(unknown)")}",
+            $"Other Files:      {(source is { IsOnline: true } ? source.OtherPackFiles.ToString() : "(unknown)")}",
+            $"Source Error:     {StringHelper.BlankOrValue(source?.ErrorMessage)}",
             "",
             "--- Last Scan ---",
             $"Scan Time:        {StringHelper.FormatTime(_diagnostics.LastScanAt)}",
             $"Scan Succeeded:   {StringHelper.FormatBool(_diagnostics.LastScanSucceeded)}",
             $"Scan HTTP Status: {_diagnostics.LastScanHttpStatusCode?.ToString() ?? "(none)"}",
-            $"Required Mods:    {_diagnostics.LastRequiredMods?.ToString() ?? "(unknown)"}",
-            $"Installed Mods:   {_diagnostics.LastInstalledMods?.ToString() ?? "(unknown)"}",
-            $"Missing Mods:     {_diagnostics.LastMissingMods?.ToString() ?? "(unknown)"}",
-            $"Outdated Mods:    {_diagnostics.LastOutdatedMods?.ToString() ?? "(unknown)"}",
-            $"Extra Mods:       {_diagnostics.LastExtraMods?.ToString() ?? "(unknown)"}",
+            $"Required Mods:    {scan?.RequiredModCount.ToString() ?? "(unknown)"}",
+            $"Installed Mods:   {scan?.InstalledModCount.ToString() ?? "(unknown)"}",
+            $"Missing Mods:     {scan?.MissingModCount.ToString() ?? "(unknown)"}",
+            $"Outdated Mods:    {scan?.OutdatedModCount.ToString() ?? "(unknown)"}",
+            $"Extra Mods:       {scan?.ExtraCount.ToString() ?? "(unknown)"}",
             $"Scan Error:       {StringHelper.BlankOrValue(_diagnostics.LastScanError)}",
             "",
             "--- Java ---",
@@ -272,7 +274,7 @@ public sealed class UpdaterService : IUpdaterService
 
     private string GetProblemArea()
     {
-        if (_diagnostics.LastSourceOnline == false)
+        if (_diagnostics.LastSource is { IsOnline: false })
             return "Source";
 
         if (_diagnostics.LastScanSucceeded == false && _diagnostics.LastScanHttpStatusCode is not null)
@@ -281,7 +283,7 @@ public sealed class UpdaterService : IUpdaterService
         if (_diagnostics.LastScanSucceeded == false)
             return "Local scan";
 
-        if (_diagnostics.LastMissingMods > 0 || _diagnostics.LastOutdatedMods > 0)
+        if (_diagnostics.LastScan is { MissingModCount: > 0 } or { OutdatedModCount: > 0 })
             return "Local instance";
 
         if (_diagnostics.LastUpdateSucceeded == false)

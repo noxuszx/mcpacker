@@ -12,12 +12,7 @@ public static class StringHelper
         return string.Empty;
     }
 
-    public static string FirstOrFallback(string value, string fallback)
-    {
-        return string.IsNullOrWhiteSpace(value) ? fallback : value;
-    }
-
-    public static string BlankOrValue(string value)
+    public static string BlankOrValue(string? value)
     {
         return string.IsNullOrWhiteSpace(value) ? "(none)" : value;
     }
