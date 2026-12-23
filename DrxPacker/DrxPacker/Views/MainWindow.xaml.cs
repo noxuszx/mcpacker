@@ -419,7 +419,8 @@ public sealed partial class MainWindow : Window
     private void Render()
     {
         var validation = ValidateLocalSetup();
-        RenderServerStatus();
+        StatusDirText.Text = string.IsNullOrWhiteSpace(_settings.MinecraftDir) ? "Not configured" : _settings.MinecraftDir;
+        StatusDirText.ToolTip = _settings.MinecraftDir;
 
         VersionText.Text = _source is { IsOnline: true }
             ? $"MC {StringHelper.FirstNonEmpty(_source.MinecraftVersion, "?")} / {StringHelper.FirstNonEmpty(_source.LoaderDisplay, "?")}"
@@ -455,16 +456,10 @@ public sealed partial class MainWindow : Window
         RefreshControls(validation);
     }
 
-    private void RenderServerStatus()
-    {
-        ServerStatusText.Text = _source is null ? "CHECKING" : _source.IsOnline ? "ONLINE" : "OFFLINE";
-        ServerStatusSquare.Fill = ThemeBrush(_source is null ? "FgFaintBrush" : _source.IsOnline ? "OkBrush" : "ErrBrush");
-    }
-
     private void RenderBusy()
     {
         SetHeader(_busyKicker, "FgDimBrush", _busyTitle, _busyDetail);
-        SetMeter("PROGRESS", string.Empty, 0, 0, 1, indeterminate: true);
+        SetMeter("Progress", string.Empty, 0, 0, 1, indeterminate: true);
         MetricsPanel.Visibility = Visibility.Collapsed;
         ExtraNotice.Visibility = Visibility.Collapsed;
         SetPrimaryAction($"{_busyKicker}…", null);
@@ -495,7 +490,7 @@ public sealed partial class MainWindow : Window
         var required = _source is { IsOnline: true } ? _source.RequiredMods.ToString() : "—";
 
         SetHeader("Not scanned", "FgDimBrush", "Check your local mods", "Compare your installed mods against the current DRX pack.");
-        SetMeter("READY TO SCAN", $"0 / {required}", 0, 0, 1);
+        SetMeter("Ready to scan", $"0 / {required}", 0, 0, 1);
         SetMetrics(
             (required, "Required mods", false),
             (_source is { IsOnline: true } ? _source.OtherPackFiles.ToString() : "—", "Other pack files", false),
@@ -533,7 +528,7 @@ public sealed partial class MainWindow : Window
         ShowScanResult(result);
 
         if (validation.CanUpdateAndPlay)
-            SetPrimaryAction("Launch game", LaunchGame, "LaunchButton");
+            SetPrimaryAction("Launch game", LaunchGame);
         else
             SetPrimaryAction("Set launcher", () => Tabs.SelectedIndex = 2);
         SetSecondaryAction("Scan again", async () => await RunCompareAsync());
@@ -546,7 +541,7 @@ public sealed partial class MainWindow : Window
             "ErrBrush",
             "Can't reach the pack server",
             "Check your internet connection. If that's working, ask Nox whether the pack host is down.");
-        SetMeter("HOST", "UNREACHABLE", 0, 1, 0);
+        SetMeter("Pack server", "Unreachable", 0, 1, 0);
         MetricsPanel.Visibility = Visibility.Collapsed;
         ExtraNotice.Visibility = Visibility.Collapsed;
         SetPrimaryAction("Retry", async () => await RunSourceCheckAsync());
@@ -569,7 +564,7 @@ public sealed partial class MainWindow : Window
         var bad = result.MissingModCount + result.OutdatedModCount;
         var extra = result.ExtraCount;
 
-        SetMeter("PACK SYNC", $"{ok} / {result.RequiredModCount}", ok, bad, 0);
+        SetMeter("Pack sync", $"{ok} / {result.RequiredModCount}", ok, bad, 0);
         SetMetrics(
             (ok.ToString(), "Installed", ok > 0),
             (bad.ToString(), "Missing / old", bad > 0),
@@ -581,7 +576,7 @@ public sealed partial class MainWindow : Window
 
     private void SetHeader(string kicker, string kickerBrush, string headline, string lead)
     {
-        KickerText.Text = kicker.ToUpperInvariant();
+        KickerText.Text = kicker;
         KickerText.Foreground = ThemeBrush(kickerBrush);
         HeadlineText.Text = headline;
         LeadText.Text = lead;
@@ -619,10 +614,9 @@ public sealed partial class MainWindow : Window
         ThirdMetricSquare.Visibility = third.Marked ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void SetPrimaryAction(string label, Action? action, string style = "PrimaryButton")
+    private void SetPrimaryAction(string label, Action? action)
     {
         PrimaryActionButton.Content = label;
-        PrimaryActionButton.Style = (Style)FindResource(style);
         PrimaryActionButton.IsEnabled = action is not null;
         _primaryAction = action;
     }
@@ -647,7 +641,14 @@ public sealed partial class MainWindow : Window
 
     private void ShowWarning(string message)
     {
-        System.Windows.MessageBox.Show(this, message, "DRX Packer", MessageBoxButton.OK, MessageBoxImage.Warning);
+        WarningText.Text = message;
+        WarningOverlay.Visibility = Visibility.Visible;
+        WarningOkButton.Focus();
+    }
+
+    private void WarningOk_Click(object sender, RoutedEventArgs e)
+    {
+        WarningOverlay.Visibility = Visibility.Collapsed;
     }
 
     private void RefreshControls(SetupValidationResult? validation = null)

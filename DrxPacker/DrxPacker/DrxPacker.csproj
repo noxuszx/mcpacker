@@ -18,6 +18,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Resource Include="Resources\DrxPixel.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="tools\packwiz-installer-bootstrap.jar">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

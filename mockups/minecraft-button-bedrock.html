@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minecraft Bedrock button preview</title>
+<style>
+  :root { --px: 2px; } /* one UI pixel = 2 screen pixels */
+  body {
+    margin: 0; min-height: 100vh; background: #313233; color: #fff;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 56px;
+  }
+  section { display: flex; flex-direction: column; gap: 12px; width: 340px; max-width: 90vw; }
+  h2 { margin: 0 0 4px; text-align: center; }
+  svg { display: inline-block; vertical-align: top; fill: currentColor; shape-rendering: crispEdges; }
+
+  button {
+    box-sizing: border-box; width: 100%; height: calc(var(--px) * 24); padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: var(--px) solid var(--edge); border-radius: 0; outline: none;
+    background: var(--face); color: var(--text); cursor: pointer;
+  }
+  button:disabled { cursor: default; }
+
+  /* Current design: raised slab with a thick bottom lip that sinks when pressed */
+  .new {
+    --edge: #1e1e1f; --face: #d0d1d4; --over: #b1b2b5; --lip: #58585a;
+    --hi: #ecedee; --hi2: #e3e3e5; --text: #1e1e1f;
+    padding-bottom: calc(var(--px) * 2);
+    box-shadow:
+      inset 0 calc(var(--px) * -2) var(--lip),
+      inset var(--px) var(--px) var(--hi),
+      inset calc(var(--px) * -1) calc(var(--px) * -3) var(--hi2);
+  }
+  .green  { --face: #3c8527; --over: #2a641c; --lip: #1d4d13; --hi: #639d52; --hi2: #4f913c; --text: #fff; }
+  .red    { --face: #c33636; --over: #a52727; --lip: #6e1515; --hi: #d46a6a; --hi2: #cb5050; --text: #fff; }
+  .new:is(:hover, .is-hover):enabled { background: var(--over); }
+  .new:focus-visible { outline: var(--px) solid #fff; }
+  .new:is(:active, .is-active):enabled {
+    height: calc(var(--px) * 22); margin-top: calc(var(--px) * 2); padding-bottom: 0;
+    background: var(--over);
+    box-shadow: inset var(--px) var(--px) var(--hi2), inset calc(var(--px) * -1) calc(var(--px) * -1) var(--hi2);
+  }
+  .new:disabled {
+    --edge: #8c8d90; --text: #48494a;
+    height: calc(var(--px) * 22); margin-top: calc(var(--px) * 2); padding-bottom: 0; box-shadow: none;
+  }
+
+  /* Older main menu: light gray, turns green with a white outline on hover */
+  .old {
+    --edge: #000; --face: #c6c6c6; --text: #3f3f3f;
+    box-shadow: inset var(--px) var(--px) #f7f7f7, inset calc(var(--px) * -1) calc(var(--px) * -1) #656465;
+  }
+  .old:is(:hover, :focus-visible, .is-hover):enabled {
+    --edge: #fff; --face: #218306; --text: #fff;
+    box-shadow: inset var(--px) var(--px) #3fa51f, inset calc(var(--px) * -1) calc(var(--px) * -1) #135302;
+  }
+  .old:is(:active, .is-active):enabled {
+    --edge: #fff; --face: #176103; --text: #fff;
+    box-shadow: inset var(--px) var(--px) #0e3f01;
+  }
+  .old:disabled { --face: #8b8b8b; --text: #5a5a5a; box-shadow: none; }
+</style>
+</head>
+<body>
+  <section>
+    <h2>New Bedrock</h2>
+    <button class="new green">Play</button>
+    <button class="new">Settings</button>
+    <button class="new red">Delete World</button>
+    <button class="new" disabled>Marketplace</button>
+  </section>
+  <section>
+    <h2>Old Bedrock</h2>
+    <button class="old">Play</button>
+    <button class="old">Settings</button>
+    <button class="old">Update Mods</button>
+    <button class="old" disabled>Marketplace</button>
+  </section>
+
+<script>
+// Pixel font: width, then 8 rows, each a base-32 digit holding that row's bits.
+const FONT = {
+  A:'5ehvhhhh0',B:'5uhuhhhu0',C:'5ehggghe0',D:'5uhhhhhu0',E:'5vgsgggv0',F:'5vgsgggg0',
+  G:'5fgjhhhe0',H:'5hhvhhhh0',I:'372222270',J:'511111he0',K:'5hisihhh0',L:'5ggggggv0',
+  M:'5hrlhhhh0',N:'5hpljhhh0',O:'5ehhhhhe0',P:'5uhugggg0',Q:'5ehhhhid0',R:'5uhuhhhh0',
+  S:'5fge11he0',T:'5v4444440',U:'5hhhhhhe0',V:'5hhhhaa40',W:'5hhhhlrh0',X:'5ha4ahhh0',
+  Y:'5ha444440',Z:'5v1248gv0',
+  a:'500e1fhf0',b:'5ggmphhu0',c:'500ehghe0',d:'511djhhf0',e:'500ehvgf0',f:'434f44440',
+  g:'500fhhf1u',h:'5ggmphhh0',i:'110111110',j:'510111hhe',k:'4889aca90',l:'222222210',
+  m:'500qllhh0',n:'500uhhhh0',o:'500ehhhe0',p:'500mphugg',q:'500djhf11',r:'500mpggg0',
+  s:'500fge1u0',t:'327222210',u:'500hhhhf0',v:'500hhha40',w:'500hhllf0',x:'500ha4ah0',
+  y:'500hhhf1u',z:'500v248v0',
+  0:'5ehjlphe0',1:'54c4444v0',2:'5eh168hv0',3:'5eh161he0',4:'5359hv110',5:'5vgu11he0',
+  6:'568guhhe0',7:'5vh124440',8:'5ehhehhe0',9:'5ehhf12c0',
+  ' ':'300000000','.':'100000110',':':'101100110','!':'111111010',"'":'111000000',
+  '-':'5000v0000','+':'50044v440','/':'5122488g0','(':'312444210',')':'342111240'
+};
+const glyph = c => FONT[c] || FONT[' '];
+
+// Swap each label for pixel-font SVG text; it follows the CSS text color.
+document.querySelectorAll('button, h2').forEach(el => {
+  const text = el.textContent.trim();
+  let x = 0, path = '';
+  for (const c of text) {
+    const g = glyph(c), w = +g[0];
+    for (let r = 0; r < 8; r++) {
+      const bits = parseInt(g[r + 1], 32);
+      for (let b = 0; b < w; b++)
+        if (bits >> (w - 1 - b) & 1) path += `M${x + b} ${r}h1v1h-1z`;
+    }
+    x += w + 1;
+  }
+  el.setAttribute('aria-label', text);
+  el.innerHTML = `<svg aria-hidden="true" viewBox="0 0 ${x - 1} 8" ` +
+    `style="width:calc(var(--px)*${x - 1});height:calc(var(--px)*8)"><path d="${path}"/></svg>`;
+});
+</script>
+</body>
+</html>

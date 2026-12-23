@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minecraft button preview</title>
+<style>
+  :root { --px: 3px; } /* GUI scale: one Minecraft pixel = 3 screen pixels */
+  @media (max-width: 660px) { :root { --px: 1.5px; } }
+  body {
+    margin: 0; min-height: 100vh; background: #2a1d14;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: calc(var(--px) * 4); image-rendering: pixelated;
+  }
+  canvas { display: block; image-rendering: pixelated; }
+  .mc-button { padding: 0; border: 0; background: none; cursor: pointer; outline: none; }
+  .mc-button:disabled { cursor: default; }
+  .row { display: flex; gap: calc(var(--px) * 4); }
+  .label { margin-top: calc(var(--px) * 8); }
+</style>
+</head>
+<body>
+  <canvas class="label" data-text="Classic"></canvas>
+  <button class="mc-button" data-width="200">Singleplayer</button>
+  <button class="mc-button" data-width="200" disabled>Multiplayer</button>
+  <div class="row">
+    <button class="mc-button" data-width="98">Options...</button>
+    <button class="mc-button" data-width="98">Quit Game</button>
+  </div>
+
+  <canvas class="label" data-text="Modern (1.20.2+)"></canvas>
+  <button class="mc-button" data-width="200" data-style="modern">Update Mods</button>
+  <button class="mc-button" data-width="200" data-style="modern" disabled>Scan Mods</button>
+
+<script>
+// Pixel font: width, then 8 rows, each a base-32 digit holding that row's bits.
+const FONT = {
+  A:'5ehvhhhh0',B:'5uhuhhhu0',C:'5ehggghe0',D:'5uhhhhhu0',E:'5vgsgggv0',F:'5vgsgggg0',
+  G:'5fgjhhhe0',H:'5hhvhhhh0',I:'372222270',J:'511111he0',K:'5hisihhh0',L:'5ggggggv0',
+  M:'5hrlhhhh0',N:'5hpljhhh0',O:'5ehhhhhe0',P:'5uhugggg0',Q:'5ehhhhid0',R:'5uhuhhhh0',
+  S:'5fge11he0',T:'5v4444440',U:'5hhhhhhe0',V:'5hhhhaa40',W:'5hhhhlrh0',X:'5ha4ahhh0',
+  Y:'5ha444440',Z:'5v1248gv0',
+  a:'500e1fhf0',b:'5ggmphhu0',c:'500ehghe0',d:'511djhhf0',e:'500ehvgf0',f:'434f44440',
+  g:'500fhhf1u',h:'5ggmphhh0',i:'110111110',j:'510111hhe',k:'4889aca90',l:'222222210',
+  m:'500qllhh0',n:'500uhhhh0',o:'500ehhhe0',p:'500mphugg',q:'500djhf11',r:'500mpggg0',
+  s:'500fge1u0',t:'327222210',u:'500hhhhf0',v:'500hhha40',w:'500hhllf0',x:'500ha4ah0',
+  y:'500hhhf1u',z:'500v248v0',
+  0:'5ehjlphe0',1:'54c4444v0',2:'5eh168hv0',3:'5eh161he0',4:'5359hv110',5:'5vgu11he0',
+  6:'568guhhe0',7:'5vh124440',8:'5ehhehhe0',9:'5ehhf12c0',
+  ' ':'300000000','.':'100000110',':':'101100110','!':'111111010',"'":'111000000',
+  '-':'5000v0000','+':'50044v440','/':'5122488g0','(':'312444210',')':'342111240'
+};
+const glyph = c => FONT[c] || FONT[' '];
+const textWidth = t => [...t].reduce((w, c) => w + +glyph(c)[0] + 1, -1);
+
+function drawText(ctx, text, x, y, color, shadow) {
+  for (const [offset, fill] of [[1, shadow], [0, color]]) {
+    ctx.fillStyle = fill;
+    let cx = x + offset;
+    for (const c of text) {
+      const g = glyph(c), w = +g[0];
+      for (let r = 0; r < 8; r++) {
+        const bits = parseInt(g[r + 1], 32);
+        for (let b = 0; b < w; b++)
+          if (bits >> (w - 1 - b) & 1) ctx.fillRect(cx + b, y + offset + r, 1, 1);
+      }
+      cx += w + 1;
+    }
+  }
+}
+
+// Repeatable noise, so the texture doesn't flicker between states.
+function random(seed) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
+function setSize(canvas, w, h) {
+  canvas.width = w; canvas.height = h;
+  canvas.style.width = `calc(var(--px) * ${w})`;
+  canvas.style.height = `calc(var(--px) * ${h})`;
+}
+
+const STATES = {
+  normal:   { face: [111,111,111], light: '#aaaaaa', dark: '#565656', text: '#ffffff', shadow: '#3f3f3f' },
+  hover:    { face: [126,136,191], light: '#bdc6ff', dark: '#59639a', text: '#ffffa0', shadow: '#3f3f28' },
+  disabled: { face: [44,44,44],    light: '#2c2c2c', dark: '#2c2c2c', text: '#a0a0a0', shadow: '#282828' }
+};
+
+function drawButton(ctx, w, text, active, disabled, modern) {
+  const h = 20;
+  const s = STATES[disabled ? 'disabled' : active && !modern ? 'hover' : 'normal'];
+  const rect = (color, x, y, rw, rh) => { ctx.fillStyle = color; ctx.fillRect(x, y, rw, rh); };
+
+  rect(active && modern && !disabled ? '#ffffff' : '#000000', 0, 0, w, h);
+  const rnd = random(1234);
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1;) {
+      const run = 1 + Math.floor(rnd() * 5);           // short horizontal streaks
+      const n = Math.round((rnd() - .5) * (disabled ? 5 : 14));
+      rect(`rgb(${s.face.map(v => v + n)})`, x, y, Math.min(run, w - 1 - x), 1);
+      x += run;
+    }
+  if (!disabled) {
+    rect(s.light, 1, 1, w - 2, 1);
+    rect(s.light, 1, 1, 1, h - 3);
+    rect(s.dark, 1, h - 3, w - 2, 2);
+    rect(s.dark, w - 2, 2, 1, h - 3);
+  }
+  drawText(ctx, text, Math.floor((w - textWidth(text)) / 2), 6, s.text, s.shadow);
+}
+
+document.querySelectorAll('.mc-button').forEach(button => {
+  const text = button.textContent.trim(), w = +button.dataset.width;
+  const canvas = document.createElement('canvas');
+  setSize(canvas, w, 20);
+  button.setAttribute('aria-label', text);
+  button.replaceChildren(canvas);
+  const draw = () => drawButton(canvas.getContext('2d'), w, text,
+    button.matches(':hover, :focus-visible'), button.disabled, button.dataset.style === 'modern');
+  ['mouseenter', 'mouseleave', 'focus', 'blur'].forEach(e => button.addEventListener(e, draw));
+  draw();
+});
+
+document.querySelectorAll('.label').forEach(canvas => {
+  const text = canvas.dataset.text;
+  setSize(canvas, textWidth(text) + 1, 9);
+  drawText(canvas.getContext('2d'), text, 0, 0, '#ffffff', '#3f3f3f');
+});
+
+// Dirt-like background tile, darkened like the old menu screens.
+const tile = document.createElement('canvas');
+tile.width = tile.height = 16;
+const tctx = tile.getContext('2d'), rnd = random(77);
+const DIRT = ['#2e2118', '#251a12', '#392a1e', '#1e150e', '#2e2118', '#30291f'];
+for (let i = 0; i < 256; i++) {
+  tctx.fillStyle = DIRT[Math.floor(rnd() * DIRT.length)];
+  tctx.fillRect(i % 16, i >> 4, 1, 1);
+}
+document.body.style.backgroundImage = `url(${tile.toDataURL()})`;
+document.body.style.backgroundSize = 'calc(var(--px) * 32)';
+</script>
+</body>
+</html>
